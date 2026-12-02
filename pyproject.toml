@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bizsim"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["fastapi==0.165.0", "pydantic==2.14.4"]
+
+[dependency-groups]
+dev = ["mypy==2.4.1", "ruff==0.17.6"]
+
+[tool.setuptools.packages.find]
+include = ["backend", "backend.*"]
+exclude = ["backend.tests", "backend.tests.*"]
+
+[tool.mypy]
+strict = true
+explicit_package_bases = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

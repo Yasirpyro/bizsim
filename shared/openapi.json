@@ -1,0 +1,3009 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BizSim",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/ideas/analyze": {
+      "post": {
+        "summary": "Analyze Idea",
+        "operationId": "analyze_idea_ideas_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdeaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/IdeaReady"
+                    },
+                    {
+                      "$ref": "#/components/schemas/IdeaClarification"
+                    },
+                    {
+                      "$ref": "#/components/schemas/IdeaUnsupported"
+                    }
+                  ],
+                  "title": "Response Analyze Idea Ideas Analyze Post",
+                  "discriminator": {
+                    "propertyName": "status",
+                    "mapping": {
+                      "ready": "#/components/schemas/IdeaReady",
+                      "clarify": "#/components/schemas/IdeaClarification",
+                      "unsupported": "#/components/schemas/IdeaUnsupported"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ideas/clarify": {
+      "post": {
+        "summary": "Clarify Idea",
+        "operationId": "clarify_idea_ideas_clarify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/IdeaReady"
+                    },
+                    {
+                      "$ref": "#/components/schemas/IdeaClarification"
+                    },
+                    {
+                      "$ref": "#/components/schemas/IdeaUnsupported"
+                    }
+                  ],
+                  "title": "Response Clarify Idea Ideas Clarify Post",
+                  "discriminator": {
+                    "propertyName": "status",
+                    "mapping": {
+                      "ready": "#/components/schemas/IdeaReady",
+                      "clarify": "#/components/schemas/IdeaClarification",
+                      "unsupported": "#/components/schemas/IdeaUnsupported"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blueprints": {
+      "post": {
+        "summary": "Create Blueprint",
+        "operationId": "create_blueprint_blueprints_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductBlueprint"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceBlueprint"
+                  }
+                ],
+                "title": "Body",
+                "discriminator": {
+                  "propertyName": "model",
+                  "mapping": {
+                    "product": "#/components/schemas/ProductBlueprint",
+                    "service": "#/components/schemas/ServiceBlueprint"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintSaved"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blueprints/{id}": {
+      "patch": {
+        "summary": "Update Blueprint",
+        "operationId": "update_blueprint_blueprints__id__patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductBlueprint"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceBlueprint"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "model",
+                  "mapping": {
+                    "product": "#/components/schemas/ProductBlueprint",
+                    "service": "#/components/schemas/ServiceBlueprint"
+                  }
+                },
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintSaved"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs": {
+      "post": {
+        "summary": "Create Run",
+        "operationId": "create_run_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunState"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/decisions": {
+      "post": {
+        "summary": "Record Decision",
+        "operationId": "record_decision_runs__id__decisions_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionSaved"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/advance": {
+      "post": {
+        "summary": "Advance Run",
+        "operationId": "advance_run_runs__id__advance_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResult"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/replay": {
+      "post": {
+        "summary": "Replay Run",
+        "operationId": "replay_run_runs__id__replay_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResult"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/compare": {
+      "get": {
+        "summary": "Compare Runs",
+        "operationId": "compare_runs_runs__id__compare_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Branch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResult"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/report": {
+      "get": {
+        "summary": "Get Report",
+        "operationId": "get_report_runs__id__report_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/stress-test": {
+      "post": {
+        "summary": "Stress Test",
+        "operationId": "stress_test_runs__id__stress_test_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressResult"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{id}/stream": {
+      "get": {
+        "summary": "Stream Run",
+        "operationId": "stream_run_runs__id__stream_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON data in each SSE frame.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentCallStarted"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ToolCalled"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AgentMessage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EngineApplied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DayAdvanced"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FallbackUsed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StreamError"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                      "agent_call_started": "#/components/schemas/AgentCallStarted",
+                      "tool_called": "#/components/schemas/ToolCalled",
+                      "agent_message": "#/components/schemas/AgentMessage",
+                      "validation_result": "#/components/schemas/ValidationResult",
+                      "engine_applied": "#/components/schemas/EngineApplied",
+                      "day_advanced": "#/components/schemas/DayAdvanced",
+                      "fallback_used": "#/components/schemas/FallbackUsed",
+                      "error": "#/components/schemas/StreamError"
+                    }
+                  },
+                  "title": "Response 200 Stream Run Runs  Id  Stream Get"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdvanceRequest": {
+        "properties": {
+          "expected_day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Expected Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_day"
+        ],
+        "title": "AdvanceRequest"
+      },
+      "AdvanceResult": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "ledger": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerLine"
+            },
+            "type": "array",
+            "title": "Ledger"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSaved"
+            },
+            "type": "array",
+            "title": "Decisions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "ledger",
+          "decisions"
+        ],
+        "title": "AdvanceResult"
+      },
+      "AgentCallStarted": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "world",
+              "coach"
+            ],
+            "title": "Agent"
+          },
+          "call_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Call Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Attempt"
+          },
+          "type": {
+            "type": "string",
+            "const": "agent_call_started",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "agent",
+          "call_id",
+          "attempt",
+          "type"
+        ],
+        "title": "AgentCallStarted"
+      },
+      "AgentMessage": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "world",
+              "coach"
+            ],
+            "title": "Agent"
+          },
+          "call_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Call Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Attempt"
+          },
+          "type": {
+            "type": "string",
+            "const": "agent_message",
+            "title": "Type"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Latency Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "agent",
+          "call_id",
+          "attempt",
+          "type",
+          "summary",
+          "claims",
+          "latency_ms"
+        ],
+        "title": "AgentMessage"
+      },
+      "AllocateCapacity": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "allocate_capacity",
+            "title": "Kind"
+          },
+          "owner_hours": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Owner Hours"
+          },
+          "contractor_hours": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Contractor Hours"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "owner_hours",
+          "contractor_hours"
+        ],
+        "title": "AllocateCapacity"
+      },
+      "ApiError": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ApiError"
+      },
+      "Assumption": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Field"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "assumption",
+              "interview",
+              "research"
+            ],
+            "title": "Source Type"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source"
+          },
+          "label": {
+            "type": "string",
+            "const": "Simulated assumption",
+            "title": "Label",
+            "default": "Simulated assumption"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "source_type",
+          "source"
+        ],
+        "title": "Assumption"
+      },
+      "BlueprintSaved": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "blueprint": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductBlueprint"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceBlueprint"
+              }
+            ],
+            "title": "Blueprint",
+            "discriminator": {
+              "propertyName": "model",
+              "mapping": {
+                "product": "#/components/schemas/ProductBlueprint",
+                "service": "#/components/schemas/ServiceBlueprint"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "blueprint"
+        ],
+        "title": "BlueprintSaved"
+      },
+      "CitedClaim": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text"
+          },
+          "citations": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/DayCitation"
+                },
+                {
+                  "$ref": "#/components/schemas/LedgerCitation"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "day": "#/components/schemas/DayCitation",
+                  "ledger": "#/components/schemas/LedgerCitation"
+                }
+              }
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Citations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "citations"
+        ],
+        "title": "CitedClaim"
+      },
+      "ClarifyRequest": {
+        "properties": {
+          "idea": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Idea"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur"
+            ],
+            "title": "Locale",
+            "default": "en"
+          },
+          "answers": {
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "idea",
+          "answers"
+        ],
+        "title": "ClarifyRequest"
+      },
+      "ClientWork": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "client_work",
+            "title": "Kind"
+          },
+          "opportunity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Opportunity Id"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "negotiate",
+              "decline"
+            ],
+            "title": "Response"
+          },
+          "proposed_scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Scope"
+          },
+          "proposed_deadline": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Deadline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "opportunity_id",
+          "response"
+        ],
+        "title": "ClientWork"
+      },
+      "CompareResult": {
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "alternative": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "original_events": {
+            "items": {
+              "$ref": "#/components/schemas/SimulatedEvent"
+            },
+            "type": "array",
+            "title": "Original Events"
+          },
+          "alternative_events": {
+            "items": {
+              "$ref": "#/components/schemas/SimulatedEvent"
+            },
+            "type": "array",
+            "title": "Alternative Events"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "original",
+          "alternative",
+          "original_events",
+          "alternative_events"
+        ],
+        "title": "CompareResult"
+      },
+      "DayAdvanced": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "type": {
+            "type": "string",
+            "const": "day_advanced",
+            "title": "Type"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunState"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "type",
+          "run"
+        ],
+        "title": "DayAdvanced"
+      },
+      "DayCitation": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "day",
+            "title": "Kind"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "day"
+        ],
+        "title": "DayCitation"
+      },
+      "DecisionRequest": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "action": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StockPurchase"
+              },
+              {
+                "$ref": "#/components/schemas/PriceUpdate"
+              },
+              {
+                "$ref": "#/components/schemas/Marketing"
+              },
+              {
+                "$ref": "#/components/schemas/Delivery"
+              },
+              {
+                "$ref": "#/components/schemas/ReturnResponse"
+              },
+              {
+                "$ref": "#/components/schemas/TermsUpdate"
+              },
+              {
+                "$ref": "#/components/schemas/AllocateCapacity"
+              },
+              {
+                "$ref": "#/components/schemas/ClientWork"
+              },
+              {
+                "$ref": "#/components/schemas/EventResponse"
+              }
+            ],
+            "title": "Action",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "allocate_capacity": "#/components/schemas/AllocateCapacity",
+                "buy_stock": "#/components/schemas/StockPurchase",
+                "client_work": "#/components/schemas/ClientWork",
+                "handle_return": "#/components/schemas/ReturnResponse",
+                "respond_to_event": "#/components/schemas/EventResponse",
+                "set_delivery": "#/components/schemas/Delivery",
+                "set_marketing": "#/components/schemas/Marketing",
+                "set_payment_terms": "#/components/schemas/TermsUpdate",
+                "set_price": "#/components/schemas/PriceUpdate"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "action"
+        ],
+        "title": "DecisionRequest"
+      },
+      "DecisionSaved": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "action": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StockPurchase"
+              },
+              {
+                "$ref": "#/components/schemas/PriceUpdate"
+              },
+              {
+                "$ref": "#/components/schemas/Marketing"
+              },
+              {
+                "$ref": "#/components/schemas/Delivery"
+              },
+              {
+                "$ref": "#/components/schemas/ReturnResponse"
+              },
+              {
+                "$ref": "#/components/schemas/TermsUpdate"
+              },
+              {
+                "$ref": "#/components/schemas/AllocateCapacity"
+              },
+              {
+                "$ref": "#/components/schemas/ClientWork"
+              },
+              {
+                "$ref": "#/components/schemas/EventResponse"
+              }
+            ],
+            "title": "Action",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "allocate_capacity": "#/components/schemas/AllocateCapacity",
+                "buy_stock": "#/components/schemas/StockPurchase",
+                "client_work": "#/components/schemas/ClientWork",
+                "handle_return": "#/components/schemas/ReturnResponse",
+                "respond_to_event": "#/components/schemas/EventResponse",
+                "set_delivery": "#/components/schemas/Delivery",
+                "set_marketing": "#/components/schemas/Marketing",
+                "set_payment_terms": "#/components/schemas/TermsUpdate",
+                "set_price": "#/components/schemas/PriceUpdate"
+              }
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "action",
+          "id"
+        ],
+        "title": "DecisionSaved"
+      },
+      "Delivery": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "set_delivery",
+            "title": "Kind"
+          },
+          "cod_bps": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Cod Bps"
+          },
+          "rider_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Rider Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "cod_bps",
+          "rider_id"
+        ],
+        "title": "Delivery"
+      },
+      "EngineApplied": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "type": {
+            "type": "string",
+            "const": "engine_applied",
+            "title": "Type"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "ledger": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerLine"
+            },
+            "type": "array",
+            "title": "Ledger"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "type",
+          "run",
+          "ledger"
+        ],
+        "title": "EngineApplied"
+      },
+      "EventResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "respond_to_event",
+            "title": "Kind"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "option_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Option Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "event_id",
+          "option_id"
+        ],
+        "title": "EventResponse"
+      },
+      "FallbackUsed": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "world",
+              "coach"
+            ],
+            "title": "Agent"
+          },
+          "call_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Call Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Attempt"
+          },
+          "type": {
+            "type": "string",
+            "const": "fallback_used",
+            "title": "Type"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "agent",
+          "call_id",
+          "attempt",
+          "type",
+          "reason"
+        ],
+        "title": "FallbackUsed"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "IdeaClarification": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "clarify",
+            "title": "Status"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "product",
+              "service"
+            ],
+            "title": "Model"
+          },
+          "questions": {
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "model",
+          "questions"
+        ],
+        "title": "IdeaClarification"
+      },
+      "IdeaReady": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready",
+            "title": "Status"
+          },
+          "blueprint": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductBlueprint"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceBlueprint"
+              }
+            ],
+            "title": "Blueprint",
+            "discriminator": {
+              "propertyName": "model",
+              "mapping": {
+                "product": "#/components/schemas/ProductBlueprint",
+                "service": "#/components/schemas/ServiceBlueprint"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "blueprint"
+        ],
+        "title": "IdeaReady"
+      },
+      "IdeaRequest": {
+        "properties": {
+          "idea": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Idea"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur"
+            ],
+            "title": "Locale",
+            "default": "en"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "idea"
+        ],
+        "title": "IdeaRequest"
+      },
+      "IdeaUnsupported": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "unsupported",
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "reason"
+        ],
+        "title": "IdeaUnsupported"
+      },
+      "LedgerCitation": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "ledger",
+            "title": "Kind"
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "entry_id"
+        ],
+        "title": "LedgerCitation"
+      },
+      "LedgerLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "cash_change_pkr": {
+            "type": "integer",
+            "title": "Cash Change Pkr"
+          },
+          "revenue_change_pkr": {
+            "type": "integer",
+            "title": "Revenue Change Pkr"
+          },
+          "cogs_change_pkr": {
+            "type": "integer",
+            "title": "Cogs Change Pkr"
+          },
+          "opex_change_pkr": {
+            "type": "integer",
+            "title": "Opex Change Pkr"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "description",
+          "cash_change_pkr",
+          "revenue_change_pkr",
+          "cogs_change_pkr",
+          "opex_change_pkr"
+        ],
+        "title": "LedgerLine"
+      },
+      "Marketing": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "set_marketing",
+            "title": "Kind"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "organic",
+              "paid_ads",
+              "influencer",
+              "platform"
+            ],
+            "title": "Channel"
+          },
+          "spend_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Spend Pkr"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "channel",
+          "spend_pkr"
+        ],
+        "title": "Marketing"
+      },
+      "Offer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "price_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Pkr"
+          },
+          "unit_cost_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unit Cost Pkr"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price_pkr",
+          "unit_cost_pkr"
+        ],
+        "title": "Offer"
+      },
+      "PriceUpdate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "set_price",
+            "title": "Kind"
+          },
+          "offer_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Offer Id"
+          },
+          "price_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Pkr"
+          },
+          "discount_bps": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Discount Bps",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "offer_id",
+          "price_pkr"
+        ],
+        "title": "PriceUpdate"
+      },
+      "ProductBlueprint": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Location"
+          },
+          "target_customers": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Target Customers"
+          },
+          "starting_capital_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Starting Capital Pkr"
+          },
+          "operating_costs_pkr": {
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "object",
+            "title": "Operating Costs Pkr"
+          },
+          "marketing_cost_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Marketing Cost Pkr"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/Assumption"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "constraints": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Constraints"
+          },
+          "model": {
+            "type": "string",
+            "const": "product",
+            "title": "Model"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Products"
+          },
+          "initial_stock": {
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "object",
+            "title": "Initial Stock"
+          },
+          "delivery_cost_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Delivery Cost Pkr"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "location",
+          "target_customers",
+          "starting_capital_pkr",
+          "operating_costs_pkr",
+          "marketing_cost_pkr",
+          "assumptions",
+          "constraints",
+          "model",
+          "products",
+          "initial_stock",
+          "delivery_cost_pkr"
+        ],
+        "title": "ProductBlueprint"
+      },
+      "ProductPosition": {
+        "properties": {
+          "cash_pkr": {
+            "type": "integer",
+            "title": "Cash Pkr"
+          },
+          "revenue_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revenue Pkr"
+          },
+          "cogs_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cogs Pkr"
+          },
+          "opex_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Opex Pkr"
+          },
+          "net_profit_pkr": {
+            "type": "integer",
+            "title": "Net Profit Pkr"
+          },
+          "receivables_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Receivables Pkr"
+          },
+          "payables_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Payables Pkr"
+          },
+          "debt_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Debt Pkr"
+          },
+          "model": {
+            "type": "string",
+            "const": "product",
+            "title": "Model"
+          },
+          "stock": {
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "object",
+            "title": "Stock"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cash_pkr",
+          "revenue_pkr",
+          "cogs_pkr",
+          "opex_pkr",
+          "net_profit_pkr",
+          "receivables_pkr",
+          "payables_pkr",
+          "debt_pkr",
+          "model",
+          "stock"
+        ],
+        "title": "ProductPosition"
+      },
+      "ReplayRequest": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "alternative": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StockPurchase"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PriceUpdate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Marketing"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Delivery"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReturnResponse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TermsUpdate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AllocateCapacity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ClientWork"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EventResponse"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "allocate_capacity": "#/components/schemas/AllocateCapacity",
+                    "buy_stock": "#/components/schemas/StockPurchase",
+                    "client_work": "#/components/schemas/ClientWork",
+                    "handle_return": "#/components/schemas/ReturnResponse",
+                    "respond_to_event": "#/components/schemas/EventResponse",
+                    "set_delivery": "#/components/schemas/Delivery",
+                    "set_marketing": "#/components/schemas/Marketing",
+                    "set_payment_terms": "#/components/schemas/TermsUpdate",
+                    "set_price": "#/components/schemas/PriceUpdate"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternative"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id"
+        ],
+        "title": "ReplayRequest"
+      },
+      "ReplayResult": {
+        "properties": {
+          "original_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Original Run Id"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "branch_day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Branch Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "original_run_id",
+          "branch",
+          "branch_day"
+        ],
+        "title": "ReplayResult"
+      },
+      "Report": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "initial_capital_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Initial Capital Pkr"
+          },
+          "margin_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Bps"
+          },
+          "score_formula": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Score Formula"
+          },
+          "assessment": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Assessment"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Risks"
+          },
+          "best_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Best Decisions"
+          },
+          "worst_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Worst Decisions"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "stress": {
+            "$ref": "#/components/schemas/StressResult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "initial_capital_pkr",
+          "margin_bps",
+          "score_formula",
+          "assessment",
+          "risks",
+          "best_decisions",
+          "worst_decisions",
+          "alternatives",
+          "lessons",
+          "stress"
+        ],
+        "title": "Report"
+      },
+      "ReturnResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "handle_return",
+            "title": "Kind"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "refund",
+              "replace",
+              "retry_delivery"
+            ],
+            "title": "Response"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "event_id",
+          "response"
+        ],
+        "title": "ReturnResponse"
+      },
+      "RunRequest": {
+        "properties": {
+          "blueprint_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Blueprint Id"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur"
+            ],
+            "title": "Locale",
+            "default": "en"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "blueprint_id"
+        ],
+        "title": "RunRequest"
+      },
+      "RunState": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "blueprint_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Blueprint Id"
+          },
+          "seed": {
+            "type": "integer",
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "position": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductPosition"
+              },
+              {
+                "$ref": "#/components/schemas/ServicePosition"
+              }
+            ],
+            "title": "Position",
+            "discriminator": {
+              "propertyName": "model",
+              "mapping": {
+                "product": "#/components/schemas/ProductPosition",
+                "service": "#/components/schemas/ServicePosition"
+              }
+            }
+          },
+          "viability_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viability Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "blueprint_id",
+          "seed",
+          "day",
+          "position"
+        ],
+        "title": "RunState"
+      },
+      "ServiceBlueprint": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Location"
+          },
+          "target_customers": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Target Customers"
+          },
+          "starting_capital_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Starting Capital Pkr"
+          },
+          "operating_costs_pkr": {
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "object",
+            "title": "Operating Costs Pkr"
+          },
+          "marketing_cost_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Marketing Cost Pkr"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/Assumption"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "constraints": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Constraints"
+          },
+          "model": {
+            "type": "string",
+            "const": "service",
+            "title": "Model"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceOffer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Services"
+          },
+          "daily_capacity_hours": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Daily Capacity Hours"
+          },
+          "platform_fee_bps": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Platform Fee Bps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "location",
+          "target_customers",
+          "starting_capital_pkr",
+          "operating_costs_pkr",
+          "marketing_cost_pkr",
+          "assumptions",
+          "constraints",
+          "model",
+          "services",
+          "daily_capacity_hours",
+          "platform_fee_bps"
+        ],
+        "title": "ServiceBlueprint"
+      },
+      "ServiceOffer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "price_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Pkr"
+          },
+          "unit_cost_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unit Cost Pkr"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "hourly",
+              "fixed"
+            ],
+            "title": "Pricing"
+          },
+          "hours_per_unit": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Hours Per Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price_pkr",
+          "unit_cost_pkr",
+          "pricing",
+          "hours_per_unit"
+        ],
+        "title": "ServiceOffer"
+      },
+      "ServicePosition": {
+        "properties": {
+          "cash_pkr": {
+            "type": "integer",
+            "title": "Cash Pkr"
+          },
+          "revenue_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revenue Pkr"
+          },
+          "cogs_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cogs Pkr"
+          },
+          "opex_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Opex Pkr"
+          },
+          "net_profit_pkr": {
+            "type": "integer",
+            "title": "Net Profit Pkr"
+          },
+          "receivables_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Receivables Pkr"
+          },
+          "payables_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Payables Pkr"
+          },
+          "debt_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Debt Pkr"
+          },
+          "model": {
+            "type": "string",
+            "const": "service",
+            "title": "Model"
+          },
+          "capacity_hours": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Capacity Hours"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cash_pkr",
+          "revenue_pkr",
+          "cogs_pkr",
+          "opex_pkr",
+          "net_profit_pkr",
+          "receivables_pkr",
+          "payables_pkr",
+          "debt_pkr",
+          "model",
+          "capacity_hours"
+        ],
+        "title": "ServicePosition"
+      },
+      "SimulatedEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Kind"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "generated"
+            ],
+            "title": "Origin"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "kind",
+          "summary",
+          "origin"
+        ],
+        "title": "SimulatedEvent"
+      },
+      "StockPurchase": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "buy_stock",
+            "title": "Kind"
+          },
+          "product_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Product Id"
+          },
+          "supplier_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Supplier Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity"
+          },
+          "payment": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "credit"
+            ],
+            "title": "Payment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "product_id",
+          "supplier_id",
+          "quantity",
+          "payment"
+        ],
+        "title": "StockPurchase"
+      },
+      "StreamError": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "type",
+          "error"
+        ],
+        "title": "StreamError"
+      },
+      "StressResult": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "const": 200,
+            "title": "Runs"
+          },
+          "profit_chance_bps": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Profit Chance Bps"
+          },
+          "median_cash_pkr": {
+            "type": "integer",
+            "title": "Median Cash Pkr"
+          },
+          "worst_cash_pkr": {
+            "type": "integer",
+            "title": "Worst Cash Pkr"
+          },
+          "median_runway_days": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Median Runway Days"
+          },
+          "median_break_even_day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Break Even Day"
+          },
+          "label": {
+            "type": "string",
+            "const": "Simulated, not a prediction.",
+            "title": "Label",
+            "default": "Simulated, not a prediction."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "runs",
+          "profit_chance_bps",
+          "median_cash_pkr",
+          "worst_cash_pkr",
+          "median_runway_days",
+          "median_break_even_day"
+        ],
+        "title": "StressResult"
+      },
+      "TermsUpdate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "set_payment_terms",
+            "title": "Kind"
+          },
+          "terms": {
+            "type": "string",
+            "enum": [
+              "advance",
+              "milestone",
+              "net_15",
+              "net_30"
+            ],
+            "title": "Terms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "terms"
+        ],
+        "title": "TermsUpdate"
+      },
+      "ToolCalled": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "world",
+              "coach"
+            ],
+            "title": "Agent"
+          },
+          "call_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Call Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Attempt"
+          },
+          "type": {
+            "type": "string",
+            "const": "tool_called",
+            "title": "Type"
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Tool"
+          },
+          "input_summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Input Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "agent",
+          "call_id",
+          "attempt",
+          "type",
+          "tool",
+          "input_summary"
+        ],
+        "title": "ToolCalled"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValidationResult": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "world",
+              "coach"
+            ],
+            "title": "Agent"
+          },
+          "call_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Call Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Attempt"
+          },
+          "type": {
+            "type": "string",
+            "const": "validation_result",
+            "title": "Type"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Latency Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "agent",
+          "call_id",
+          "attempt",
+          "type",
+          "passed",
+          "latency_ms"
+        ],
+        "title": "ValidationResult"
+      }
+    }
+  }
+}

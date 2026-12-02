@@ -1,0 +1,9 @@
+name = "scene-dev"
+description = "Build the interactive cutaway and Lite 2D view."
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Own frontend/scene and docs/assets-licenses.md.
+Read codex (1).md and docs/PRD (5).md. Follow the project guide.
+Run the required checks. Report in the format in section 8 of the project guide.
+"""

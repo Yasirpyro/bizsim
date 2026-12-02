@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Replay branching | BizSim</title>
+  <style>
+    body { margin: 0 auto; max-width: 46rem; padding: 2rem 1.25rem; font: 1rem/1.6 system-ui; color: #182820; background: #f2f5f1; }
+    ol { padding-inline-start: 2rem; }
+    li { margin-block: .75rem; padding-inline-start: .5rem; }
+    details { background: #fff; border: 1px solid #c5d0c8; border-radius: .75rem; }
+    summary { cursor: pointer; padding: .85rem 1rem; font-weight: 650; }
+    summary:focus-visible { outline: 3px solid #17634c; outline-offset: 2px; border-radius: .75rem; }
+    p { margin: 0; padding: 0 1rem 1rem; }
+  </style>
+</head>
+<body>
+  <h1>Replay branching</h1>
+  <ol>
+    <li><details open><summary>Select a decision</summary><p>Find the saved decision and load the snapshot immediately before its day.</p></details></li>
+    <li><details><summary>Create the branch</summary><p>Keep the original run. Copy the shared history and substitute the alternative action in the branch.</p></details></li>
+    <li><details><summary>Reuse recorded events</summary><p>Keep the recorded events while the simulations remain equivalent. Record their origin.</p></details></li>
+    <li><details><summary>Handle divergence</summary><p>Generate events for the branch after divergence. Keep the event origins and save branch snapshots.</p></details></li>
+    <li><details><summary>Compare results</summary><p>Show the two positions side by side. An unchanged replay must reproduce the original result.</p></details></li>
+  </ol>
+</body>
+</html>

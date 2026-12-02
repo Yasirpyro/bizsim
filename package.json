@@ -1,0 +1,12 @@
+{
+  "name": "bizsim",
+  "private": true,
+  "scripts": {
+    "generate:types": "openapi-typescript shared/openapi.json -o shared/api.d.ts",
+    "check:types": "openapi-typescript shared/openapi.json -o shared/api.d.ts --check && tsc --noEmit --strict --lib es2022 shared/api.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.10.1",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulation day loop | BizSim</title>
+  <style>
+    body { margin: 0 auto; max-width: 46rem; padding: 2rem 1.25rem; font: 1rem/1.6 system-ui; color: #182820; background: #f2f5f1; }
+    ol { padding-inline-start: 2rem; }
+    li { margin-block: .75rem; padding-inline-start: .5rem; }
+    details { background: #fff; border: 1px solid #c5d0c8; border-radius: .75rem; }
+    summary { cursor: pointer; padding: .85rem 1rem; font-weight: 650; }
+    summary:focus-visible { outline: 3px solid #17634c; outline-offset: 2px; border-radius: .75rem; }
+    p { margin: 0; padding: 0 1rem 1rem; }
+  </style>
+</head>
+<body>
+  <h1>Simulation day loop</h1>
+  <ol>
+    <li><details open><summary>Receive decisions</summary><p>Check the requested day and validate each action against the current snapshot and scenario.</p></details></li>
+    <li><details><summary>Select events</summary><p>Use the stored event plan. Ask the World Agent for updates at checkpoints or after a major decision.</p></details></li>
+    <li><details><summary>Apply the day</summary><p>Use the saved PRNG state. Apply events, business activity, due payments, and costs. Check the finance invariants.</p></details></li>
+    <li><details><summary>Save and publish</summary><p>Commit the decisions, events, ledger, and day snapshot. Publish the updates after the commit.</p></details></li>
+    <li><details><summary>Explain results</summary><p>The Coach Agent uses tools to read the ledger and day summary. Show the explanation with citations.</p></details></li>
+  </ol>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D event-to-animation map | BizSim</title>
+  <style>
+    body { margin: 0 auto; max-width: 46rem; padding: 2rem 1.25rem; font: 1rem/1.6 system-ui; color: #182820; background: #f2f5f1; }
+    ol { padding-inline-start: 2rem; }
+    li { margin-block: .75rem; padding-inline-start: .5rem; }
+    details { background: #fff; border: 1px solid #c5d0c8; border-radius: .75rem; }
+    summary { cursor: pointer; padding: .85rem 1rem; font-weight: 650; }
+    summary:focus-visible { outline: 3px solid #17634c; outline-offset: 2px; border-radius: .75rem; }
+    p { margin: 0; padding: 0 1rem 1rem; }
+  </style>
+</head>
+<body>
+  <h1>3D event-to-animation map</h1>
+  <ol>
+    <li><details open><summary>agent_call_started</summary><p>The agent looks up. A thinking icon appears and a packet leaves the controller hub.</p></details></li>
+    <li><details><summary>tool_called</summary><p>A labelled packet moves between the relevant rooms.</p></details></li>
+    <li><details><summary>agent_message</summary><p>Show a short speech bubble and put the full message in the text panel.</p></details></li>
+    <li><details><summary>engine_applied</summary><p>Munshi writes in the ledger. Update the room display from the event data.</p></details></li>
+    <li><details><summary>day_advanced</summary><p>Update the clock and business floor props. Step the lighting if enabled.</p></details></li>
+    <li><details><summary>validation_result</summary><p>On failure, show a red tag and animate Munshi shaking his head.</p></details></li>
+    <li><details><summary>fallback_used</summary><p>Show the fallback tag above the agent. Include the reason in the text log.</p></details></li>
+    <li><details><summary>error</summary><p>Show the message in the text log and announce it in the accessible status region.</p></details></li>
+  </ol>
+</body>
+</html>

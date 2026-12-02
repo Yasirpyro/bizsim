@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System architecture | BizSim</title>
+  <style>
+    body { margin: 0 auto; max-width: 46rem; padding: 2rem 1.25rem; font: 1rem/1.6 system-ui; color: #182820; background: #f2f5f1; }
+    ol { padding-inline-start: 2rem; }
+    li { margin-block: .75rem; padding-inline-start: .5rem; }
+    details { background: #fff; border: 1px solid #c5d0c8; border-radius: .75rem; }
+    summary { cursor: pointer; padding: .85rem 1rem; font-weight: 650; }
+    summary:focus-visible { outline: 3px solid #17634c; outline-offset: 2px; border-radius: .75rem; }
+    p { margin: 0; padding: 0 1rem 1rem; }
+  </style>
+</head>
+<body>
+  <h1>System architecture</h1>
+  <ol>
+    <li><details open><summary>Next.js workspace</summary><p>The browser sends ideas and decisions to FastAPI and shows the ledger, timeline, and 3D scene.</p></details></li>
+    <li><details><summary>FastAPI and Agent Controller</summary><p>FastAPI validates the request. The controller decides when the World Agent or Coach Agent is needed.</p></details></li>
+    <li><details><summary>Gemini agents</summary><p>The World Agent proposes events through tools. The Coach Agent reads ledger entries and cites its claims.</p></details></li>
+    <li><details><summary>Munshi finance engine</summary><p>Munshi applies validated decisions and events and calculates all PKR balances.</p></details></li>
+    <li><details><summary>Supabase and event stream</summary><p>Save the snapshot and append log records. Deliver updates to the workspace and the Lite 2D view through SSE.</p></details></li>
+  </ol>
+</body>
+</html>

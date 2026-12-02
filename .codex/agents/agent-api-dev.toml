@@ -1,0 +1,9 @@
+name = "agent-api-dev"
+description = "Build the World and Coach Agents, controller, and backend integration."
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Own backend/agents, backend/controller, backend/app, and shared. Get approval before changing frozen contracts.
+Read codex (1).md and docs/PRD (5).md. Follow the project guide.
+Run the required checks. Report in the format in section 8 of the project guide.
+"""
