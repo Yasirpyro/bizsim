@@ -1,12 +1,15 @@
+import asyncio
+from collections.abc import AsyncIterator
 from typing import Annotated, Any, Never
 from uuid import UUID
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from backend.app.product_runs import ProductRuns, StaleDay, UnknownResource
+from backend.agents.controller import CHECKPOINTS, coach, world
+from backend.app.ideas import analyze
+from backend.app.product_runs import SimulationRuns, StaleDay, UnknownResource
 from backend.engine.product import RuleViolation
-from backend.scenarios.config import PRODUCT
 from backend.schemas.models import (
     AdvanceRequest,
     AdvanceResult,
@@ -17,11 +20,8 @@ from backend.schemas.models import (
     CompareResult,
     DecisionRequest,
     DecisionSaved,
-    IdeaReady,
     IdeaRequest,
     IdeaResult,
-    IdeaUnsupported,
-    ProductBlueprint,
     ReplayRequest,
     ReplayResult,
     Report,
@@ -45,7 +45,7 @@ class BizSimAPI(FastAPI):
 
 
 app = BizSimAPI(title="BizSim", version="0.1.0", responses={501: {"model": ApiError}})
-product_runs = ProductRuns()
+product_runs = SimulationRuns()
 
 
 class OperationPending(Exception):
@@ -84,29 +84,21 @@ def pending() -> Never:
 
 @app.post("/ideas/analyze")
 def analyze_idea(body: IdeaRequest) -> IdeaResult:
-    if body.idea.casefold() == "karachi instagram clothing brand":
-        return IdeaReady(status="ready", blueprint=PRODUCT.blueprint)
-    return IdeaUnsupported(
-        status="unsupported", reason="The Phase 1 preview supports the Karachi clothing demo."
-    )
+    return analyze(body.idea)
 
 
 @app.post("/ideas/clarify")
 def clarify_idea(body: ClarifyRequest) -> IdeaResult:
-    pending()
+    return analyze(body.idea, body.answers)
 
 
 @app.post("/blueprints", status_code=201)
 def create_blueprint(body: Blueprint) -> BlueprintSaved:
-    if not isinstance(body, ProductBlueprint):
-        pending()
     return product_runs.save_blueprint(body)
 
 
 @app.patch("/blueprints/{id}")
 def update_blueprint(id: UUID, body: Blueprint) -> BlueprintSaved:
-    if not isinstance(body, ProductBlueprint):
-        pending()
     return product_runs.save_blueprint(body, id)
 
 
@@ -121,8 +113,14 @@ def record_decision(id: UUID, body: DecisionRequest) -> DecisionSaved:
 
 
 @app.post("/runs/{id}/advance", responses={409: {"model": ApiError}})
-def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
-    return product_runs.advance(id, body.expected_day)
+async def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
+    with product_runs.reserve(id, body.expected_day) as (state, ledger):
+        checkpoint = state.day + 1 in CHECKPOINTS
+        demand = await world(product_runs, state, ledger) if checkpoint else None
+        result = product_runs.advance(id, body.expected_day, demand)
+        if checkpoint or result.decisions:
+            await coach(product_runs, result.run, result.ledger)
+        return result
 
 
 @app.post("/runs/{id}/replay", status_code=201)
@@ -155,4 +153,24 @@ class EventStream(StreamingResponse):
     responses={200: {"model": StreamEvent, "description": "JSON data in each SSE frame."}},
 )
 def stream_run(id: UUID, last_event_id: Annotated[int | None, Header(ge=0)] = None) -> EventStream:
-    pending()
+    after = last_event_id or 0
+    product_runs.events(id, after)
+
+    async def frames() -> AsyncIterator[str]:
+        cursor = after
+        yield ": connected\n\n"
+        clock = asyncio.get_running_loop().time
+        heartbeat = clock()
+        while True:
+            for event in product_runs.events(id, cursor):
+                cursor = event.id
+                yield f"id: {event.id}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n"
+                heartbeat = clock()
+            if clock() - heartbeat >= 10:
+                yield ": keepalive\n\n"
+                heartbeat = clock()
+            await asyncio.sleep(0.25)
+
+    return EventStream(
+        frames(), headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}
+    )

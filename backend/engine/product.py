@@ -6,6 +6,7 @@ from backend.scenarios.config import ProductScenario
 from backend.schemas.models import (
     Action,
     Delivery,
+    Finance,
     LedgerLine,
     Marketing,
     PriceUpdate,
@@ -73,7 +74,7 @@ def start(blueprint: ProductBlueprint, scenario: ProductScenario) -> Snapshot:
 
 
 class DayLedger:
-    def __init__(self, run_id: UUID, day: int, position: ProductPosition) -> None:
+    def __init__(self, run_id: UUID, day: int, position: Finance) -> None:
         self.run_id = run_id
         self.day = day
         self.cash = position.cash_pkr
@@ -97,14 +98,18 @@ class DayLedger:
 
 
 def settle(
-    entries: tuple[Settlement, ...], ledger: DayLedger, *, incoming: bool
+    entries: tuple[Settlement, ...],
+    ledger: DayLedger,
+    *,
+    incoming: bool,
+    incoming_label: str = "Courier remittance received",
 ) -> list[Settlement]:
     outstanding: list[Settlement] = []
     for entry in entries:
         if entry.due_day > ledger.day:
             outstanding.append(entry)
         elif incoming:
-            ledger.record("Courier remittance received", cash=entry.amount_pkr)
+            ledger.record(incoming_label, cash=entry.amount_pkr)
         else:
             ledger.record("Supplier credit payment", cash=-entry.amount_pkr)
     return outstanding
@@ -158,6 +163,7 @@ def advance(
     seed: int,
     run_id: UUID,
     actions: list[Action],
+    demand_bps: int = BPS,
 ) -> tuple[Snapshot, list[LedgerLine]]:
     if previous.day >= 30:
         raise RuleViolation("This run already finished.")
@@ -182,7 +188,7 @@ def advance(
         if cost:
             ledger.record(f"Operating cost: {expense}", cash=-cost, opex=cost)
     random = Random((seed << 8) | day)
-    sell(operations, blueprint, scenario, ledger, random, marketing, receivables)
+    sell(operations, blueprint, scenario, ledger, random, marketing, receivables, demand_bps)
     revenue = previous.position.revenue_pkr + sum(line.revenue_change_pkr for line in ledger.lines)
     cogs = previous.position.cogs_pkr + sum(line.cogs_change_pkr for line in ledger.lines)
     opex = previous.position.opex_pkr + sum(line.opex_change_pkr for line in ledger.lines)
@@ -218,8 +224,9 @@ def sell(
     random: Random,
     marketing: int,
     receivables: list[Settlement],
+    demand_bps: int,
 ) -> None:
-    demand = BPS
+    demand = demand_bps
     delay = scenario.courier_delay_days
     for event in scenario.events:
         if event.day == ledger.day:

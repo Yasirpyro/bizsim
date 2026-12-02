@@ -1,0 +1,85 @@
+{
+  "blueprint": {
+    "model": "service",
+    "name": "Freelance Design Studio",
+    "description": "A Karachi studio that delivers brand and design projects.",
+    "location": "Karachi, Pakistan",
+    "target_customers": "Small businesses",
+    "starting_capital_pkr": 95000,
+    "services": [
+      {
+        "id": "visual-kit",
+        "name": "Small brand kit",
+        "price_pkr": 13500,
+        "unit_cost_pkr": 900,
+        "pricing": "fixed",
+        "hours_per_unit": 4
+      }
+    ],
+    "daily_capacity_hours": 8,
+    "operating_costs_pkr": {
+      "studio": 500,
+      "software": 230
+    },
+    "marketing_cost_pkr": 350,
+    "platform_fee_bps": 750,
+    "assumptions": [
+      {
+        "field": "starting_capital_pkr",
+        "source_type": "assumption",
+        "source": "Demo estimate"
+      },
+      {
+        "field": "services",
+        "source_type": "assumption",
+        "source": "Demo estimate"
+      },
+      {
+        "field": "daily_capacity_hours",
+        "source_type": "assumption",
+        "source": "Demo estimate"
+      },
+      {
+        "field": "operating_costs_pkr",
+        "source_type": "assumption",
+        "source": "Demo estimate"
+      },
+      {
+        "field": "marketing_cost_pkr",
+        "source_type": "assumption",
+        "source": "Demo estimate"
+      },
+      {
+        "field": "platform_fee_bps",
+        "source_type": "assumption",
+        "source": "Demo estimate"
+      }
+    ],
+    "constraints": [
+      "Only completed work generates revenue. Cash follows payment terms."
+    ]
+  },
+  "capital_min_pkr": 20000,
+  "capital_max_pkr": 500000,
+  "organic_leads": 3,
+  "cost_per_paid_lead_pkr": 500,
+  "win_bps": 3600,
+  "contractor_cost_per_hour_pkr": 1200,
+  "milestone_delay_days": 5,
+  "events": [
+    {
+      "day": 6,
+      "title": "Fewer client enquiries",
+      "demand_bps": 7000
+    },
+    {
+      "day": 14,
+      "title": "Referral traffic",
+      "demand_bps": 15000
+    }
+  ],
+  "sources": {
+    "capital": "PRD proposed bounds. Simulated assumption.",
+    "demand": "Demo calibration. Simulated assumption."
+  }
+}

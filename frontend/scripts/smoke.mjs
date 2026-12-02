@@ -16,8 +16,8 @@ async function post(path, payload, expected = 200) {
   return data;
 }
 
-async function verifyApi() {
-  const result = await post("/ideas/analyze", { idea: "Karachi Instagram clothing brand" });
+async function verifyApi(idea) {
+  const result = await post("/ideas/analyze", { idea });
   assert.equal(result.status, "ready");
   const blueprint = await post("/blueprints", result.blueprint, 201);
   const run = await post("/runs", { blueprint_id: blueprint.id, seed: 2026 }, 201);
@@ -29,7 +29,25 @@ async function verifyApi() {
     assert.equal(result.run.position.cash_pkr, cash);
   }
   await post(`/runs/${run.id}/advance`, { expected_day: 30 }, 409);
-  console.log("Verified the complete 30-day API run and final day guard.");
+  const abort = new AbortController();
+  const stream = await fetch(`${origin}/api/runs/${run.id}/stream`, {
+    headers: { "Last-Event-ID": "1" }, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(8_000)]),
+  });
+  try {
+    assert.equal(stream.status, 200);
+    assert.match(stream.headers.get("content-type"), /text\/event-stream/);
+    let frames = "";
+    const reader = stream.body.getReader();
+    while (!frames.includes("event: day_advanced")) {
+      const chunk = await reader.read();
+      assert.equal(chunk.done, false);
+      frames += new TextDecoder().decode(chunk.value);
+    }
+    assert.match(frames, /^:\s*connected\s+id: 2\s+event:/);
+  } finally {
+    abort.abort();
+  }
+  console.log(`Verified the complete 30-day API run and resumed stream for ${idea}.`);
 }
 
 async function verifyWorkspace(browser, width, height) {
@@ -38,9 +56,27 @@ async function verifyWorkspace(browser, width, height) {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(origin, { waitUntil: "networkidle" });
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: /build it/i }).waitFor();
+  await page.locator(".onboard-photo").evaluate((image) => image.decode());
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: `${output}/onboarding-${width}.png` });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  if (width === 1440) {
+    await page.getByLabel("Your business idea").fill("Sell cotton shirts in Lahore");
+    await page.getByRole("button", { name: "Check my idea" }).click();
+    await page.getByLabel("What is the business name?").fill("Lahore Shirt Studio");
+    await page.getByLabel("Where will it operate?").fill("Lahore");
+    await page.getByLabel("Who will buy from you?").fill("Local shoppers");
+    await page.getByRole("button", { name: "Build my blueprint" }).click();
+    await page.getByRole("region", { name: "Starting blueprint" }).getByText("Lahore Shirt Studio").waitFor();
+  }
+  await page.locator(".onboard-actions").getByRole("link", { name: "Try the demo" }).click();
   await page.getByRole("heading", { name: "Karachi Clothing Studio" }).waitFor();
-  for (let day = 1; day <= 8; day += 1) {
+  await page.getByRole("button", { name: "Run live" }).click();
+  await page.getByText("Day 1 · Recorded transactions").waitFor();
+  await page.getByRole("button", { name: "Pause run" }).click();
+  for (let day = 2; day <= 8; day += 1) {
     await page.getByRole("button", { name: `Simulate day ${day}` }).click();
   }
   await page.getByText("Day 8 · Recorded transactions").waitFor();
@@ -49,10 +85,21 @@ async function verifyWorkspace(browser, width, height) {
   await page.screenshot({ path: `${output}/bizsim-${width}.png`, fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
 
+  if (width === 1440) {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.getByRole("button", { name: "Lite view" }).click();
+    await page.getByRole("button", { name: "3D view" }).click();
+    const canvas = page.locator(".scene-frame canvas");
+    const before = await canvas.screenshot();
+    await page.waitForTimeout(350);
+    const after = await canvas.screenshot();
+    assert.equal(before.equals(after), false, "The 3D canvas must change between frames.");
+  }
+
   await page.getByRole("button", { name: "Day 1", exact: true }).click();
   await page.getByText("Day 1 · Recorded transactions").waitFor();
   await page.getByRole("button", { name: "Agent log" }).click();
-  await page.locator("#activity").getByText("No agent calls recorded").waitFor();
+  await page.getByRole("list", { name: "Agent events" }).getByText(/ledger entry/i).first().waitFor();
   await page.getByRole("button", { name: "Market Room" }).click();
   await page.getByText("Customer demand and courier conditions.").waitFor();
   await page.getByRole("button", { name: "Lite view" }).click();
@@ -70,7 +117,8 @@ async function verifyWorkspace(browser, width, height) {
   console.log(`Verified workspace controls and captured ${width}px.`);
 }
 
-await verifyApi();
+await verifyApi("Karachi Instagram clothing brand");
+await verifyApi("Freelance design studio");
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   ...(process.env.BIZSIM_BROWSER_PATH ? { executablePath: process.env.BIZSIM_BROWSER_PATH }

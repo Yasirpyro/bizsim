@@ -2,7 +2,15 @@ from pathlib import Path
 
 from pydantic import Field, NonNegativeInt, PositiveInt
 
-from backend.schemas.models import BasisPoints, Contract, Day, Pkr, ProductBlueprint, Text
+from backend.schemas.models import (
+    BasisPoints,
+    Contract,
+    Day,
+    Pkr,
+    ProductBlueprint,
+    ServiceBlueprint,
+    Text,
+)
 
 
 class ScriptedEvent(Contract):
@@ -32,3 +40,19 @@ class ProductScenario(Contract):
 
 
 PRODUCT = ProductScenario.model_validate_json(Path(__file__).with_name("product.json").read_bytes())
+
+
+class ServiceScenario(Contract):
+    blueprint: ServiceBlueprint
+    capital_min_pkr: Pkr
+    capital_max_pkr: Pkr
+    organic_leads: NonNegativeInt
+    cost_per_paid_lead_pkr: PositiveInt
+    win_bps: BasisPoints
+    contractor_cost_per_hour_pkr: Pkr
+    milestone_delay_days: PositiveInt
+    events: list[ScriptedEvent]
+    sources: dict[str, str]
+
+
+SERVICE = ServiceScenario.model_validate_json(Path(__file__).with_name("service.json").read_bytes())

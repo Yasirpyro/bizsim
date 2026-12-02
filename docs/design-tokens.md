@@ -21,7 +21,9 @@ Use the green dashboard in `ref-designs` for navigation, cards, charts, and acti
 
 ## Type and spacing
 
-- Use Geist for Latin text and Noto Sans Arabic for Urdu. Use a system fallback for each script. Enable tabular figures for PKR values.
+- Use Manrope for Latin body text, controls, figures, and the wordmark. Use Instrument Serif Italic for the hero emphasis. Use Noto Sans Arabic when Urdu is supported. Enable tabular figures for PKR values.
+- Use a slate and amber palette on onboarding. Keep the architectural photograph on the right and reserve the left for the headline and controls.
+- Use the BizSim monogram beside the wordmark in the navigation. The tab icon uses the monogram alone.
 - Use 32 px for the page title, 20 px for section titles, 14–16 px for body text, and 12 px for secondary labels. Use 1.5 line height for Latin text and allow more space for Urdu.
 - Use a 4 px spacing unit. Use 8 px inside compact controls, 16 px in cards, and 24 px between sections. Use 16 px side padding at 390 px and 24 px at 1440 px.
 - Use 8 px control radius, 16 px card radius, and 24 px scene radius. Use a 1 px border and a soft 12 px shadow for raised panels.

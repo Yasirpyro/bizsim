@@ -1,5 +1,5 @@
-import Workspace from "./workspace";
+import Onboarding from "./onboarding";
 
 export default function Page() {
-  return <Workspace />;
+  return <Onboarding />;
 }

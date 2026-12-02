@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
+import "@fontsource-variable/manrope";
+import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BizSim · Simulation workspace",
+  title: "BizSim · Test your business before you invest",
   description: "Test a business before you invest.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={GeistSans.variable}><body>{children}</body></html>;
+  return <html lang="en"><body>{children}</body></html>;
 }

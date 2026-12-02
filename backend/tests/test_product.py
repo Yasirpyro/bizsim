@@ -4,7 +4,7 @@ from uuid import UUID
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from backend.app.product_runs import ProductRuns, StaleDay
+from backend.app.product_runs import SimulationRuns, StaleDay
 from backend.engine.product import advance, start
 from backend.scenarios.config import PRODUCT
 from backend.schemas.models import Action, DecisionRequest, Delivery, RunRequest, StockPurchase
@@ -73,7 +73,7 @@ class ProductEngineTests(unittest.TestCase):
             )
 
     def test_failed_advance_cannot_commit_a_duplicate_day(self) -> None:
-        store = ProductRuns()
+        store = SimulationRuns()
         blueprint = store.save_blueprint(PRODUCT.blueprint)
         run = store.create(RunRequest(blueprint_id=blueprint.id, seed=2026))
         purchase = StockPurchase(

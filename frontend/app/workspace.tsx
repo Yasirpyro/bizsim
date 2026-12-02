@@ -2,15 +2,20 @@
 
 import {
   ArrowDownLeft, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Box, ChevronRight,
-  Clock3, Coins, Layers3, LayoutGrid, List, MapPin, Package, Play, RotateCcw,
+  Clock3, Coins, Layers3, LayoutGrid, List, MapPin, Package, Pause, Play, RotateCcw,
   Settings2, Store, Wallet,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
+import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
 
 import type { components } from "../../shared/api";
+import { Brand } from "./brand";
 
 type Api = components["schemas"];
+type Blueprint = Api["ProductBlueprint"] | Api["ServiceBlueprint"];
+type AgentEvent = Api["AgentCallStarted"] | Api["ToolCalled"] | Api["AgentMessage"] | Api["ValidationResult"] | Api["FallbackUsed"];
+const agentEvents = ["agent_call_started", "tool_called", "agent_message", "validation_result", "fallback_used"] as const;
 type Day = { run: Api["RunState"]; ledger: Api["LedgerLine"][] };
 const totalDays = 30;
 const demoSeed = 2026;
@@ -45,31 +50,41 @@ async function post<T>(path: string, payload: object, signal?: AbortSignal): Pro
 }
 
 async function openDemo(signal?: AbortSignal) {
-  const analyzed = await post<Api["IdeaReady"] | Api["IdeaClarification"] | Api["IdeaUnsupported"]>(
-    "/ideas/analyze", { idea: "Karachi Instagram clothing brand", locale: "en" } satisfies Api["IdeaRequest"], signal,
-  );
-  if (analyzed.status !== "ready" || analyzed.blueprint.model !== "product") {
-    throw new Error("The clothing studio preset is unavailable.");
+  const parameters = new URLSearchParams(window.location.search);
+  const idea = parameters.get("demo") === "service" ? "Freelance design studio" : "Karachi Instagram clothing brand";
+  const savedIdea = parameters.has("source") ? sessionStorage.getItem("bizsim-blueprint") : null;
+  let blueprint: Blueprint;
+  if (savedIdea) {
+    blueprint = JSON.parse(savedIdea);
+  } else {
+    const analyzed = await post<Api["IdeaReady"] | Api["IdeaClarification"] | Api["IdeaUnsupported"]>(
+      "/ideas/analyze", { idea, locale: "en" } satisfies Api["IdeaRequest"], signal,
+    );
+    if (analyzed.status !== "ready") throw new Error("The studio preset is unavailable.");
+    blueprint = analyzed.blueprint;
   }
-  const saved = await post<Api["BlueprintSaved"]>("/blueprints", analyzed.blueprint, signal);
+  const saved = await post<Api["BlueprintSaved"]>("/blueprints", blueprint, signal);
   const run = await post<Api["RunState"]>(
     "/runs", { blueprint_id: saved.id, seed: demoSeed, locale: "en" } satisfies Api["RunRequest"], signal,
   );
-  return { blueprint: analyzed.blueprint, run };
+  return { blueprint: saved.blueprint, run };
 }
 
 export default function Workspace() {
-  const [blueprint, setBlueprint] = useState<Api["ProductBlueprint"]>();
+  const [blueprint, setBlueprint] = useState<Blueprint>();
   const [history, setHistory] = useState<Day[]>([]);
   const [selected, selectDay] = useState<number>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"ledger" | "agents">("ledger");
   const [lite, setLite] = useState(false);
+  const [autoplay, setAutoplay] = useState(false);
+  const [tour, setTour] = useState(false);
   const [room, setRoom] = useState<RoomName>();
   const [showDecision, setShowDecision] = useState(false);
   const [budget, setBudget] = useState("");
   const [decision, setDecision] = useState<Api["DecisionSaved"]>();
+  const [activity, setActivity] = useState<AgentEvent[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,13 +100,33 @@ export default function Workspace() {
   }, []);
 
   const current = history.at(-1)?.run;
+  const runId = current?.id;
+  useEffect(() => {
+    if (!runId) return;
+    const stream = new EventSource(`/api/runs/${runId}/stream`);
+    for (const name of agentEvents) {
+      stream.addEventListener(name, (message: MessageEvent<string>) => {
+        const event: AgentEvent = JSON.parse(message.data);
+        setActivity((events) => events.some((entry) => entry.id === event.id) ? events : [...events, event]);
+      });
+    }
+    stream.addEventListener("engine_applied", (message: MessageEvent<string>) => {
+      const event: Api["EngineApplied"] = JSON.parse(message.data);
+      setHistory((days) => days.length === event.day ? [...days, { run: event.run, ledger: event.ledger }] : days);
+    });
+    return () => stream.close();
+  }, [runId]);
   const active = selected === undefined ? history.at(-1) : history[selected];
   const position = active?.run.position;
   const units = position?.model === "product" ? Object.values(position.stock).reduce((sum, count) => sum + count, 0) : undefined;
+  const service = blueprint?.model === "service";
   const done = current?.day === totalDays;
   const nextDay = current ? Math.min(current.day + 1, totalDays) : 1;
+  const visibleActivity = activity.filter((event) => selected === undefined || event.day === selected);
+  const latestActivity = visibleActivity.at(-1);
 
   async function restart() {
+    setAutoplay(false);
     setBusy(true);
     setError("");
     try {
@@ -100,6 +135,7 @@ export default function Workspace() {
       setHistory([{ run, ledger: [] }]);
       selectDay(undefined);
       setDecision(undefined);
+      setActivity([]);
       setShowDecision(false);
       setBudget("");
     } catch (reason) {
@@ -117,16 +153,24 @@ export default function Workspace() {
       const result = await post<Api["AdvanceResult"]>(
         `/runs/${current.id}/advance`, { expected_day: current.day } satisfies Api["AdvanceRequest"],
       );
-      setHistory((days) => [...days, { run: result.run, ledger: result.ledger }]);
+      setHistory((days) => days.length === result.run.day ? [...days, { run: result.run, ledger: result.ledger }] : days);
       selectDay(undefined);
       setDecision(undefined);
       setShowDecision(false);
     } catch (reason) {
+      setAutoplay(false);
       setError(reason instanceof Error ? reason.message : "Could not advance the day.");
     } finally {
       setBusy(false);
     }
   }
+
+  const advanceOnTimer = useEffectEvent(next);
+  useEffect(() => {
+    if (!autoplay || busy || done || !current || showDecision) return;
+    const timer = window.setTimeout(() => { void advanceOnTimer(); }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [autoplay, busy, current, done, showDecision]);
 
   async function saveDecision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,7 +195,7 @@ export default function Workspace() {
     <div className="app-shell">
       <a className="skip-link" href="#workspace">Skip to workspace</a>
       <aside className="sidebar" aria-label="Workspace navigation">
-        <a className="brand" href="#workspace"><span className="brand-mark"><Layers3 size={22} /></span>BizSim<span className="brand-dot">.</span></a>
+        <Link className="brand" href="/" aria-label="BizSim home"><Brand /></Link>
         <nav className="side-links">
           <a href="#workspace" aria-current="page"><LayoutGrid size={17} /> Workspace</a>
           <a href="#activity"><BookOpen size={17} /> Activity</a>
@@ -159,7 +203,7 @@ export default function Workspace() {
         </nav>
         <div className="sidebar-context">
           <span className="sidebar-icon"><Store size={16} /></span>
-          <span><strong>Clothing studio</strong><small>Karachi demo</small></span>
+          <span><strong>{service ? "Design studio" : "Clothing studio"}</strong><small>Business simulation</small></span>
         </div>
       </aside>
       <main id="workspace" tabIndex={-1}>
@@ -174,38 +218,54 @@ export default function Workspace() {
           <div className="workspace-heading">
             <div>
               <h1>{blueprint?.name ?? "Karachi Clothing Studio"}</h1>
-              <p><MapPin size={15} /> {blueprint?.location ?? "Karachi, Pakistan"} <span aria-hidden="true">·</span> Product business</p>
+              <p><MapPin size={15} /> {blueprint?.location ?? "Karachi, Pakistan"} <span aria-hidden="true">·</span> {service ? "Service business" : "Product business"}</p>
             </div>
-            <button type="button" className="primary next-button" disabled={busy || done || !current} onClick={next}>
-              <Play size={16} fill="currentColor" />
-              {done ? "Run complete" : busy ? "Working…" : `Simulate day ${nextDay}`}
-              <ArrowRight className="next-arrow" size={17} />
-            </button>
+            <div className="run-actions">
+              <button type="button" className="quiet-button" aria-pressed={autoplay && !done} disabled={done || !current}
+                onClick={() => { setAutoplay(!autoplay); if (!autoplay) setTour(true); selectDay(undefined); }}>
+                {autoplay && !done ? <Pause size={15} /> : <Play size={15} />}
+                {autoplay && !done ? "Pause run" : "Run live"}
+              </button>
+              <button type="button" className="primary next-button" disabled={busy || done || !current} onClick={next}>
+                {done ? "Run complete" : busy ? "Working…" : `Simulate day ${nextDay}`}
+                <ArrowRight className="next-arrow" size={17} />
+              </button>
+            </div>
           </div>
           {error && <div className="error-state" role="alert">{error}{!current && <button className="quiet-button" type="button" onClick={restart} disabled={busy}>Retry</button>}</div>}
           <section className="metrics" aria-label="Run balances">
             <Metric icon={<Wallet size={17} />} label="Cash on hand" value={position && pkr(position.cash_pkr)} detail="Available balance" color="green" />
             <Metric icon={<ArrowUpRight size={17} />} label="Revenue" value={position && pkr(position.revenue_pkr)} detail="Total recognised sales" color="blue" />
-            <Metric icon={<Package size={17} />} label="Inventory" value={units === undefined ? undefined : `${currency.format(units)} units`} detail="Stock on hand" color="sand" />
-            <Metric icon={<Coins size={17} />} label="Receivables" value={position && pkr(position.receivables_pkr)} detail="Awaiting courier payout" color="lilac" />
+            <Metric icon={<Package size={17} />} label={service ? "Capacity" : "Inventory"}
+              value={position?.model === "service" ? `${position.capacity_hours} hours` : units === undefined ? undefined : `${currency.format(units)} units`}
+              detail={service ? "Hours remaining" : "Stock on hand"} color="sand" />
+            <Metric icon={<Coins size={17} />} label="Receivables" value={position && pkr(position.receivables_pkr)} detail={service ? "Outstanding client payments" : "Awaiting courier payout"} color="lilac" />
           </section>
           <div className="work-grid">
             <section className="panel scene-panel" aria-labelledby="scene-title">
               <div className="panel-heading">
                 <div><h2 id="scene-title">Business cutaway</h2><p>Explore the four workspaces in your studio.</p></div>
-                <button type="button" className="quiet-button view-button" onClick={() => setLite(!lite)} aria-pressed={lite}>
-                  {lite ? <Box size={15} /> : <Layers3 size={15} />}{lite ? "3D view" : "Lite view"}
-                </button>
+                <div className="run-actions">
+                  {!lite && <button type="button" className="quiet-button tour-button" aria-pressed={tour} onClick={() => { setTour(!tour); setRoom(undefined); }}>Tour</button>}
+                  <button type="button" className="quiet-button view-button" onClick={() => setLite(!lite)} aria-pressed={lite}>
+                    {lite ? <Box size={15} /> : <Layers3 size={15} />}{lite ? "3D view" : "Lite view"}
+                  </button>
+                </div>
               </div>
               <div className="scene-frame">
                 {lite ? <LiteRooms units={units} position={position} /> :
-                  <BusinessScene units={units ?? 0} room={room} fallback={<LiteRooms units={units} position={position} />} />}
+                  <BusinessScene units={units ?? 0} service={service} room={room} tour={tour}
+                    day={active?.run.day ?? 0} fallback={<LiteRooms units={units} position={position} />} />}
                 <div className="scene-caption"><span />{lite ? "Floor plan" : room ?? "Studio overview"}</div>
+                {latestActivity && !lite && <div className="scene-event" key={latestActivity.id}>
+                  <strong>{latestActivity.agent === "world" ? "World" : "Coach"} · Day {latestActivity.day}</strong>
+                  <span>{describeAgent(latestActivity)}</span>
+                </div>}
               </div>
               <div className="room-legend" aria-label="Select workspace">
                 {rooms.map((item) => (
                   <button className={room === item.name ? "room selected" : "room"} key={item.name} type="button"
-                    aria-pressed={room === item.name} onClick={() => setRoom(room === item.name ? undefined : item.name)}>
+                    aria-pressed={room === item.name} onClick={() => { setTour(false); setRoom(room === item.name ? undefined : item.name); }}>
                     <span className={`room-dot ${item.color}`} />{item.name}
                   </button>
                 ))}
@@ -227,13 +287,24 @@ export default function Workspace() {
                   {active && !active.ledger.length && <li className="empty-state"><BookOpen size={24} /><strong>No transactions yet</strong><span>Simulate day 1 to record the first entries.</span></li>}
                 </ul>
                 {position && <div className="ledger-footer"><span>Net profit to date</span><strong className={position.net_profit_pkr < 0 ? "negative" : ""}>{pkr(position.net_profit_pkr)}</strong></div>}
-              </> : <div className="empty-state agent-empty"><List size={24} /><strong>No agent calls recorded</strong><span>This run uses scripted market events.</span></div>}
+              </> : visibleActivity.length ? <ul className="ledger-entries" aria-label="Agent events">
+                {visibleActivity.slice(-10).reverse().map((event) => <li className="ledger-row" key={event.id}>
+                  <span className="ledger-icon blue"><Layers3 size={15}/></span>
+                  <span className="ledger-title"><strong>{event.agent === "world" ? "World" : "Coach"} · Day {event.day}</strong>
+                    <small>{describeAgent(event)}</small>
+                    {event.type === "agent_message" && event.claims.flatMap((claim) => claim.citations).map((cite) =>
+                      <small key={cite.kind === "ledger" ? cite.entry_id : cite.day}>
+                        {cite.kind === "ledger" ? `Ledger entry ${cite.entry_id.slice(0, 8)}` : `Day ${cite.day}`}
+                      </small>)}
+                  </span>
+                </li>)}
+              </ul> : <div className="empty-state agent-empty"><List size={24} /><strong>No agent calls recorded</strong><span>Agent activity appears here when a checkpoint runs.</span></div>}
             </section>
             <section className="panel timeline-panel" id="timeline" aria-labelledby="timeline-title">
               <div className="panel-heading">
                 <div><h2 id="timeline-title">Run timeline</h2><p>{current ? `${current.day} of ${totalDays} days simulated` : "Waiting for the run to start"}</p></div>
                 <button type="button" className="quiet-button" aria-expanded={showDecision} disabled={!current || busy || done}
-                  onClick={() => { setShowDecision(!showDecision); if (!budget) setBudget(String(blueprint?.marketing_cost_pkr ?? 0)); }}>
+                  onClick={() => { setAutoplay(false); setShowDecision(!showDecision); if (!budget) setBudget(String(blueprint?.marketing_cost_pkr ?? 0)); }}>
                   <Settings2 size={15} /> Decision
                 </button>
               </div>
@@ -261,6 +332,16 @@ export default function Workspace() {
   );
 }
 
+function describeAgent(event: AgentEvent) {
+  switch (event.type) {
+    case "agent_call_started": return "Working…";
+    case "tool_called": return event.tool.replaceAll("_", " ");
+    case "agent_message": return event.summary;
+    case "validation_result": return event.passed ? "Result verified" : event.detail ?? "Result could not be verified";
+    case "fallback_used": return `Scripted fallback · ${event.reason}`;
+  }
+}
+
 function Metric({ icon, label, value, detail, color }: {
   icon: React.ReactNode; label: string; value?: string; detail: string; color: string;
 }) {
@@ -283,7 +364,8 @@ function LedgerEntry({ line }: { line: Api["LedgerLine"] }) {
 }
 
 function LiteRooms({ units, position }: { units?: number; position?: Api["RunState"]["position"] }) {
-  const content = [units === undefined ? "Reading stock…" : `${units} units in stock`, position ? pkr(position.cash_pkr) : "Reading the ledger…", "Scripted market events", "No agent calls recorded"];
+  const resources = position?.model === "service" ? `${position.capacity_hours} hours available` : units === undefined ? "Reading stock…" : `${units} units in stock`;
+  const content = [resources, position ? pkr(position.cash_pkr) : "Reading the ledger…", "Market events", "Coach activity is in the agent log"];
   return <div className="lite-rooms" aria-label="Studio floor plan">
     {rooms.map((entry, index) => <div key={entry.name}><span className={`room-dot ${entry.color}`} /><strong>{entry.name}</strong><small>{content[index]}</small></div>)}
   </div>;

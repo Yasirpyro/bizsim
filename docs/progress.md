@@ -15,3 +15,10 @@ The source files use their existing workspace names. The event brief is `docs/Bu
 - Added in-memory run storage and a 30-day API loop.
 - Built a responsive workspace with a live ledger, past snapshots, a paid ads decision, and a four-room cutaway. The Lite view uses the same run state.
 - The product preview supports the clothing preset. Service simulation, Gemini calls, live SSE, persistent storage, and replay are pending.
+
+## Phase 2 preview
+
+- Added onboarding, idea clarification, the BizSim identity, and an architectural hero.
+- Added continuous 3D motion, tour controls, timer-driven days, and a live ledger and agent stream.
+- Added the freelance design studio and Gemini integration with scripted fallback.
+- Live Gemini verification requires an API key. Persistent storage and replay are pending.

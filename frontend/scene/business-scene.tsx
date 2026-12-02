@@ -1,8 +1,8 @@
 "use client";
 
-import { Canvas, useThree } from "@react-three/fiber";
-import { Component, type ReactNode, useLayoutEffect, useRef } from "react";
-import type { OrthographicCamera } from "three";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Component, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { Group, OrthographicCamera } from "three";
 
 type Vector = [number, number, number];
 type Room = "Business Floor" | "Ledger Room" | "Market Room" | "Mentor Office";
@@ -66,18 +66,53 @@ function Parcel({ at, color = "#b77c46", size = 0.39 }: { at: Vector; color?: st
 }
 
 function Person({ at, shirt, skin }: { at: Vector; shirt: string; skin: string }) {
+  const arm = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    if (arm.current) arm.current.rotation.x = Math.sin(clock.elapsedTime * 2.4 + at[0] * 3) * 0.24;
+  });
   return <group position={at}>
     <Block at={[-0.102, 0.22, 0]} size={[0.17, 0.44, 0.18]} color="#29363b" />
     <Block at={[0.102, 0.22, 0]} size={[0.17, 0.44, 0.18]} color="#29363b" />
     <Block at={[0, 0.64, 0]} size={[0.38, 0.44, 0.24]} color={shirt} />
-    {[-1, 1].map((side) => <Block key={side} at={[side * 0.22, 0.61, 0]} size={[0.13, 0.36, 0.13]} color={shirt} rotation={side * 0.11} />)}
+    <Block at={[-0.22, 0.61, 0]} size={[0.13, 0.36, 0.13]} color={shirt} rotation={-0.11} />
+    <group ref={arm} position={[0.22, 0.78, 0]}>
+      <Block at={[0, -0.17, 0]} size={[0.13, 0.36, 0.13]} color={shirt} rotation={0.11} />
+    </group>
     <mesh position={[0, 1.01, 0]} castShadow><sphereGeometry args={[0.16, 12, 10]} /><meshStandardMaterial color={skin} /></mesh>
     <mesh position={[0, 1.085, -0.024]} scale={[1, 0.71, 0.93]} castShadow><sphereGeometry args={[0.167, 12, 10]} /><meshStandardMaterial color="#33271f" /></mesh>
   </group>;
 }
 
-function Studio({ units }: { units: number }) {
+function Dispatch({ units, day }: { units: number; day: number }) {
+  const parcel = useRef<Group>(null);
+  const previous = useRef({ day, units });
+  const elapsed = useRef(2);
+  useFrame((_, delta) => {
+    const model = parcel.current;
+    if (!model) return;
+    if (day > previous.current.day && units < previous.current.units) elapsed.current = 0;
+    previous.current = { day, units };
+    elapsed.current += delta;
+    const fraction = Math.min(elapsed.current / 1.15, 1);
+    model.visible = fraction < 1;
+    model.position.set(-0.24 + fraction * 1.9, 0.87 - fraction * 0.74, 0.65 + fraction * 0.46);
+  });
+  return <group ref={parcel} visible={false}><Parcel at={[0, 0, 0]} size={0.25} /></group>;
+}
+
+function Studio({ units, day, service }: { units: number; day: number; service: boolean }) {
   const visibleStock = Math.min(13, Math.ceil(units / 9));
+  if (service) return <group position={locations["Business Floor"]}>
+    <Block at={[0, 0.012, 0]} size={[4.55, 0.025, 3.32]} color="#bd905f" />
+    {[-1, 1].map((side) => <group key={side} position={[side * 1.05, 0, 0.05]}>
+      <Desk at={[0, 0, 0.17]} width={1.65} />
+      <Block at={[0, 1.13, -0.02]} size={[0.7, 0.44, 0.05]} color="#27394b" />
+      <Block at={[0, 1.13, 0.014]} size={[0.62, 0.35, 0.015]} color="#aec3d1" />
+      <Block at={[0, 0.88, 0.27]} size={[0.48, 0.03, 0.21]} color="#ece1ca" />
+      <Person at={[0.44, 0, -0.7]} shirt="#8aa7b9" skin="#a37555" />
+    </group>)}
+    <Plant at={[1.75, 0, 1.05]} />
+  </group>;
   return <group position={locations["Business Floor"]}>
     <Block at={[0, 0.012, 0]} size={[4.55, 0.025, 3.32]} color="#bd905f" />
     {[-1.7, 1.7].map((x) => [-1.24, -0.67].map((z) =>
@@ -95,6 +130,7 @@ function Studio({ units }: { units: number }) {
     <Parcel at={[1.61, 0, 1.12]} size={0.53} />
     <Parcel at={[1.73, 0.54, 1.11]} size={0.36} />
     <Person at={[-1.27, 0, 0.44]} shirt="#dbb28c" skin="#9e6a49" />
+    <Dispatch units={units} day={day} />
   </group>;
 }
 
@@ -147,7 +183,7 @@ function MentorOffice() {
   </group>;
 }
 
-function Cutaway({ units }: { units: number }) {
+function Cutaway({ units, day, service }: { units: number; day: number; service: boolean }) {
   return <group>
     <Block at={[0, -0.51, 0]} size={[10.95, 0.22, 8.64]} color="#233e34" />
     <Block at={[0, -0.26, 0]} size={[10.45, 0.34, 8.14]} color="#c29c75" />
@@ -166,13 +202,16 @@ function Cutaway({ units }: { units: number }) {
       <Block at={[x, 1.67, -3.84]} size={[0.046, 0.84, 0.025]} color="#ad916b" />
       <Block at={[x, 1.67, -3.84]} size={[0.83, 0.043, 0.025]} color="#ad916b" />
     </group>)}
-    <MentorOffice /><MarketRoom /><LedgerRoom /><Studio units={units} />
+    <MentorOffice /><MarketRoom /><LedgerRoom /><Studio units={units} day={day} service={service} />
   </group>;
 }
 
-function View({ room }: { room?: Room }) {
+const route: Vector[] = [[0, 0, 0], locations["Ledger Room"], locations["Market Room"], locations["Mentor Office"], locations["Business Floor"], [0, 0, 0]];
+
+function View({ room, tour }: { room?: Room; tour: boolean }) {
   const { size, set, invalidate } = useThree();
   const camera = useRef<OrthographicCamera>(null);
+  const phase = useRef(0);
   const target = room ? locations[room] : [0, 0, 0];
   const [x, , z] = target;
   const zoom = Math.min(size.width / 13.9, size.height / 11.35) * (room ? 1.6 : 1);
@@ -184,8 +223,27 @@ function View({ room }: { room?: Room }) {
     view.lookAt(x, 0.62, z);
     view.updateProjectionMatrix();
     set({ camera: view });
+    phase.current = 0;
     invalidate();
-  }, [zoom, halfWidth, halfHeight, x, z, set, invalidate]);
+  }, [zoom, halfWidth, halfHeight, x, z, tour, set, invalidate]);
+  useFrame((_, delta) => {
+    const view = camera.current;
+    if (!view || !tour || room) return;
+    phase.current = (phase.current + Math.min(delta, 0.08)) % 40;
+    const segment = phase.current / 8;
+    const index = Math.floor(segment);
+    const raw = segment - index;
+    const t = raw * raw * (3 - 2 * raw);
+    const left = route[index];
+    const right = route[index + 1];
+    const focusX = left[0] + (right[0] - left[0]) * t;
+    const focusZ = left[2] + (right[2] - left[2]) * t;
+    const scale = 1 + Math.min(1, Math.hypot(focusX, focusZ) / 3) * 0.34;
+    view.position.set(focusX + 11, 12.4, focusZ + 13.3);
+    view.lookAt(focusX, 0.62, focusZ);
+    view.zoom = zoom * scale;
+    view.updateProjectionMatrix();
+  });
   return <orthographicCamera ref={camera} args={[-halfWidth, halfWidth, halfHeight, -halfHeight, 0.1, 100]}
     position={[x + 11, 12.4, z + 13.3]} zoom={zoom} />;
 }
@@ -196,16 +254,19 @@ class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export default function BusinessScene({ units, room, fallback }: { units: number; room?: Room; fallback: ReactNode }) {
+export default function BusinessScene({ units, room, day, tour, service, fallback }: {
+  units: number; room?: Room; day: number; tour: boolean; service: boolean; fallback: ReactNode;
+}) {
+  const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   return <SceneBoundary fallback={fallback}>
-    <Canvas shadows="soft" orthographic frameloop="demand" dpr={[1, 1.6]} fallback={fallback} aria-hidden="true">
-      <View room={room} />
+    <Canvas shadows="soft" orthographic frameloop={reduced ? "demand" : "always"} dpr={[1, 1.4]} fallback={fallback} aria-hidden="true">
+      <View room={room} tour={tour && !reduced} />
       <hemisphereLight color="#fff3db" groundColor="#6d8271" intensity={2.2} />
       <directionalLight position={[-3, 8, 5]} color="#ffe4bc" intensity={2.8} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8}
         shadow-camera-top={8} shadow-camera-bottom={-8} shadow-normalBias={0.026} />
       <directionalLight position={[6, 4, -4]} color="#a5c7bb" intensity={0.8} />
-      <Cutaway units={units} />
+      <Cutaway units={units} day={day} service={service} />
     </Canvas>
   </SceneBoundary>;
 }
