@@ -2,19 +2,19 @@ import asyncio
 from collections.abc import Callable
 from os import getenv
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
-from backend.app.product_runs import SimulationRuns
 from backend.schemas.models import Agent, CitedClaim, LedgerCitation, LedgerLine, RunState
 from backend.schemas.stream import (
     AgentCallStarted,
     AgentMessage,
     FallbackUsed,
+    StreamEvent,
     ToolCalled,
     ValidationResult,
 )
@@ -22,6 +22,10 @@ from backend.schemas.stream import (
 PROMPTS = Path(__file__).with_name("prompts")
 DEMAND = {"steady": 10_000, "increased": 11_500, "decreased": 8_500}
 CHECKPOINTS = {1, 5, 10, 15, 20, 25, 30}
+
+
+class EventPublisher(Protocol):
+    def emit(self, identifier: UUID, make_event: Callable[[int], StreamEvent]) -> None: ...
 
 
 class DemandProposal(BaseModel):
@@ -34,7 +38,7 @@ class CoachProposal(BaseModel):
 
 
 class AgentCall:
-    def __init__(self, runs: SimulationRuns, state: RunState, day: int, agent: Agent) -> None:
+    def __init__(self, runs: EventPublisher, state: RunState, day: int, agent: Agent) -> None:
         self.runs = runs
         self.state = state
         self.agent = agent
@@ -197,7 +201,7 @@ def no_extra_validation(_result: DemandProposal) -> None:
     return
 
 
-async def world(runs: SimulationRuns, state: RunState, ledger: list[LedgerLine]) -> int:
+async def world(runs: EventPublisher, state: RunState, ledger: list[LedgerLine]) -> int:
     call = AgentCall(runs, state, state.day + 1, "world")
     result = await call.ask(
         DemandProposal,
@@ -230,7 +234,7 @@ def coach_claim(proposal: CoachProposal, ledger: list[LedgerLine]) -> CitedClaim
     return CitedClaim(text=text, citations=[LedgerCitation(kind="ledger", entry_id=entry.id)])
 
 
-async def coach(runs: SimulationRuns, state: RunState, ledger: list[LedgerLine]) -> None:
+async def coach(runs: EventPublisher, state: RunState, ledger: list[LedgerLine]) -> None:
     if not ledger:
         return
     call = AgentCall(runs, state, state.day, "coach")

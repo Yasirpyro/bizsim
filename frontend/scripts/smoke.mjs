@@ -112,6 +112,36 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByRole("button", { name: "Ledger", exact: true }).click();
   await page.getByText("Day 9 · Recorded transactions").waitFor();
   assert.equal(await page.getByText("−PKR 100", { exact: true }).count(), 1);
+  await page.getByRole("button", { name: "Simulate day 10" }).click();
+  await page.getByRole("button", { name: "Compare runs" }).click();
+  const comparison = page.getByRole("table");
+  await comparison.waitFor();
+  for (const value of await comparison.locator("tbody tr > td:last-child").allTextContents()) {
+    assert.match(value, /^(PKR )?0$/);
+  }
+  await page.getByLabel("Alternative budget (PKR)").fill("0");
+  await page.getByRole("button", { name: "Compare runs" }).click();
+  await page.getByText("Day 10 comparison").waitFor();
+  const changes = await comparison.locator("tbody tr > td:last-child").allTextContents();
+  assert(changes.some((value) => !/^(PKR )?0$/.test(value)));
+  await page.getByText("Replay market events", { exact: true }).click();
+  await page.getByText("generated", { exact: true }).first().waitFor();
+  await page.locator(".review-panel").first().screenshot({ path: `${output}/replay-${width}.png` });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  if (width === 1440) {
+    for (let day = 11; day <= 30; day += 1) {
+      await page.getByRole("button", { name: `Simulate day ${day}` }).click();
+    }
+    await page.getByRole("button", { name: "Run stress test" }).click();
+    await page.getByRole("heading", { name: "Stress test · 200 runs" }).waitFor();
+    await page.getByText("Simulated, not a prediction.", { exact: true }).waitFor();
+    await page.locator("#run-report").screenshot({ path: `${output}/report-1440.png` });
+    await page.pdf({ path: `${output}/bizsim-report.pdf`, preferCSSPageSize: true, printBackground: true });
+    await page.getByRole("button", { name: "Switch to Urdu" }).click();
+    await page.getByRole("heading", { name: "کاروباری امکانات کی رپورٹ" }).waitFor();
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    await page.getByRole("button", { name: "Switch to English" }).click();
+  }
   assert.deepEqual(errors, []);
   await page.close();
   console.log(`Verified workspace controls and captured ${width}px.`);

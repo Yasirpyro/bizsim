@@ -1,14 +1,16 @@
 import asyncio
 from collections.abc import AsyncIterator
-from typing import Annotated, Any, Never
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from backend.agents.controller import CHECKPOINTS, coach, world
+from backend.app import assessment
 from backend.app.ideas import analyze
 from backend.app.product_runs import SimulationRuns, StaleDay, UnknownResource
+from backend.app.replay import compare, replay
 from backend.engine.product import RuleViolation
 from backend.schemas.models import (
     AdvanceRequest,
@@ -48,16 +50,6 @@ app = BizSimAPI(title="BizSim", version="0.1.0", responses={501: {"model": ApiEr
 product_runs = SimulationRuns()
 
 
-class OperationPending(Exception):
-    pass
-
-
-@app.exception_handler(OperationPending)
-async def handle_pending(_request: Request, _error: Exception) -> JSONResponse:
-    body = ApiError(code="not_implemented", message="This operation is not implemented yet.")
-    return JSONResponse(body.model_dump(), status_code=501)
-
-
 @app.exception_handler(UnknownResource)
 async def handle_unknown(_request: Request, error: Exception) -> JSONResponse:
     return JSONResponse(
@@ -76,10 +68,6 @@ async def handle_stale_day(_request: Request, error: Exception) -> JSONResponse:
 async def handle_rule(_request: Request, error: Exception) -> JSONResponse:
     detail = {"loc": ["body"], "msg": str(error), "type": "value_error"}
     return JSONResponse({"detail": [detail]}, status_code=422)
-
-
-def pending() -> Never:
-    raise OperationPending
 
 
 @app.post("/ideas/analyze")
@@ -124,23 +112,23 @@ async def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
 
 
 @app.post("/runs/{id}/replay", status_code=201)
-def replay_run(id: UUID, body: ReplayRequest) -> ReplayResult:
-    pending()
+async def replay_run(id: UUID, body: ReplayRequest) -> ReplayResult:
+    return await replay(product_runs, product_runs.capture(id), body, world)
 
 
 @app.get("/runs/{id}/compare")
 def compare_runs(id: UUID, branch_id: UUID) -> CompareResult:
-    pending()
+    return compare(product_runs.capture(id), product_runs.capture(branch_id))
 
 
 @app.get("/runs/{id}/report")
 def get_report(id: UUID) -> Report:
-    pending()
+    return assessment.report(product_runs.capture(id))
 
 
 @app.post("/runs/{id}/stress-test")
 def stress_test(id: UUID) -> StressResult:
-    pending()
+    return assessment.stress(product_runs.capture(id))
 
 
 class EventStream(StreamingResponse):

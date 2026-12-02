@@ -25,6 +25,10 @@ The demo uses seed 2026. Opening inventory reduces starting cash. Sales revenue 
 
 The local API keeps all data in memory. The demo restarts on a fresh page or when the API process restarts.
 
+For replay, open **Decision**, select **Try a high-spend strategy**, then save and simulate. Run at least one more day. In **Decision replay**, set a lower alternative budget and compare. Leave the alternative blank to reproduce the original decision. The market event list identifies reused and regenerated inputs.
+
+Finish day 30 and select **Run stress test**. The report shows the result for 200 alternate seeds, the viability score, and its formula. Stress trials keep the decision schedule and skip actions that a different simulated cash balance cannot support. Break-even reports the median among trials that reached it. Select **Save PDF** to print the report. Use the language button to switch between English and Urdu controls.
+
 Set `GEMINI_API_KEY` and `GEMINI_MODEL_ID` in the API process environment to exercise the live agents. The official [Gemini API guide](https://ai.google.dev/gemini-api/docs/get-started) lists the models and tool requirements. The local demo uses scripted market events and ledger-backed advice when Gemini is unavailable.
 
 With both servers running, use `npm run preview:check` to verify the 30-day API flow, exercise the workspace, and capture desktop and mobile screenshots. The test uses Microsoft Edge on Windows. Set `BIZSIM_BROWSER_PATH` to use another installed Chromium browser. It writes screenshots to `.bizsim-local/preview/`.

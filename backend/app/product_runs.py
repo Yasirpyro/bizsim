@@ -44,6 +44,9 @@ class SimulationRun:
     events: list[StreamEvent] = field(default_factory=list)
     advancing: bool = False
     demand_bps: int = 10_000
+    demand_history: list[int] = field(default_factory=list)
+    original_id: UUID | None = None
+    divergence_day: int | None = None
 
     @property
     def current(self) -> Snapshot:
@@ -59,7 +62,7 @@ class SimulationRun:
         )
 
     def calculate(
-        self, decisions: list[DecisionSaved], demand_bps: int
+        self, decisions: list[DecisionSaved], demand_bps: int, ledger_namespace: UUID | None = None
     ) -> tuple[Snapshot, list[LedgerLine]]:
         current = self.current
         actions = [decision.action for decision in decisions]
@@ -69,7 +72,7 @@ class SimulationRun:
                 self.blueprint,
                 PRODUCT,
                 seed=self.seed,
-                run_id=self.id,
+                run_id=ledger_namespace or self.id,
                 actions=actions,
                 demand_bps=demand_bps,
             )
@@ -81,7 +84,7 @@ class SimulationRun:
                 self.blueprint,
                 SERVICE,
                 seed=self.seed,
-                run_id=self.id,
+                run_id=ledger_namespace or self.id,
                 actions=actions,
                 demand_bps=demand_bps,
             )
@@ -155,6 +158,7 @@ class SimulationRuns:
             demand = run.demand_bps if demand_bps is None else demand_bps
             snapshot, lines = run.calculate(decisions, demand)
             run.demand_bps = demand
+            run.demand_history.append(demand)
             run.snapshots.append(snapshot)
             run.ledger.extend(lines)
             state = run.state()
@@ -178,6 +182,27 @@ class SimulationRuns:
                 )
             )
             return AdvanceResult(run=state, ledger=lines, decisions=decisions)
+
+    def capture(self, identifier: UUID) -> SimulationRun:
+        with self._lock:
+            run = self._run(identifier)
+            return SimulationRun(
+                id=run.id,
+                blueprint_id=run.blueprint_id,
+                blueprint=run.blueprint,
+                seed=run.seed,
+                snapshots=run.snapshots.copy(),
+                decisions=run.decisions.copy(),
+                ledger=run.ledger.copy(),
+                demand_bps=run.demand_bps,
+                demand_history=run.demand_history.copy(),
+                original_id=run.original_id,
+                divergence_day=run.divergence_day,
+            )
+
+    def register_branch(self, branch: SimulationRun) -> None:
+        with self._lock:
+            self._runs[branch.id] = branch
 
     def events(self, identifier: UUID, after: int) -> list[StreamEvent]:
         with self._lock:
@@ -207,6 +232,8 @@ class SimulationRuns:
 
     @staticmethod
     def _check_day(run: SimulationRun, expected_day: int) -> None:
+        if run.original_id is not None:
+            raise StaleDay("Replay results are read-only.")
         if run.current.day != expected_day:
             raise StaleDay("The run day changed. Restart the preview to continue.")
         if run.current.day == 30:

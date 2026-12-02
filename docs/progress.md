@@ -22,3 +22,10 @@ The source files use their existing workspace names. The event brief is `docs/Bu
 - Added continuous 3D motion, tour controls, timer-driven days, and a live ledger and agent stream.
 - Added the freelance design studio and Gemini integration with scripted fallback.
 - Live Gemini verification requires an API key. Persistent storage and replay are pending.
+
+## Phase 3
+
+- Added decision replay and side-by-side comparison. A replay keeps its original run and tags market inputs after the branch changes.
+- Added the 200-seed stress test, a five-part viability score, cited report summaries, and PDF printing.
+- Added Urdu controls and right-to-left layout, a high-spend demo option, clickable 3D rooms, and animation for recorded agent calls.
+- Live Gemini and Supabase still require configured services.

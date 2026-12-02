@@ -34,6 +34,7 @@ Use the architectural onboarding screen as the reference for the rest of BizSim.
 - Group the balances in one strip with dividers. Use amber for the main action and progress, blue for inflows, and rose for outflows. Include arrows and signed amounts in the ledger.
 - At narrow widths, put the scene, timeline, decision controls, and data tabs in one column. Keep the primary action visible and use logical CSS properties for RTL.
 - Use a 2 px chart stroke. Use a solid line for the original and a dashed line for the branch. Label both series and put the same values in a table. Align numeric table values at the end.
+- Use a solid blue bar for original replay results and a dashed lilac bar for the branch. Keep the report slate for screens and use dark text on a light page for print.
 - Use a consistent line icon set with visible labels or accessible names. Mark warnings, changes, and decisions with text and shape as well as color.
 - Show a static placeholder for each loading region and give it a status label. Show the reason and available action for empty, error, and fallback states.
 - Use 150–200 ms transitions for controls. Remove decorative movement and the auto tour when reduced motion is enabled. Verify the implemented screens at 1440 px and 390 px.

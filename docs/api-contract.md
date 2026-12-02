@@ -35,4 +35,4 @@ Days start at zero for the initial snapshot. Decisions use days 1 through 30. Mo
 
 Each SSE frame has an `id` line for the run-local sequence number, an `event` line for the event type, and a `data` line with the JSON payload. The JSON repeats the ID and type. On reconnect, send `Last-Event-ID` to resume after the last accepted event. Agent activity and visual updates use the same sequence.
 
-The preview implements idea analysis and clarification, blueprint create and update, run create, decision recording, day advance, and the event stream. Replay, compare, report, and stress test are pending. Run data and the event log are held in process memory.
+The preview implements these routes. Replay branches are read-only. Replay uses the original seed and the recorded market inputs until the first changed day result. Later days use the World Agent or its fallback. The compare route uses the same day for both runs. Report and stress test require day 30. Run data and the event log are held in process memory.

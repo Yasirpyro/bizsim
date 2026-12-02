@@ -39,6 +39,9 @@
 .onboard-blueprint { display: grid; gap: 7px; margin-top: 8px; border-top: 1px solid #728493; padding-top: 13px; width: 100%; }
 .onboard-blueprint a { justify-self: start; }
 .onboard-blueprint span { color: #c5d4df; }
+[dir="rtl"] .onboard-shade { background: linear-gradient(270deg, #101b25fa, #101b25a0 48%, #101b2540); }
+[dir="rtl"] .onboard-headline h1 { font-size: clamp(40px, 5vw, 78px); line-height: 1.35; }
+[dir="rtl"] .onboard-headline h1 em { line-height: inherit; }
 @media (max-width: 700px) {
   .onboard-hero { min-height: min(825px, max(690px, 94svh)); }
   .onboard-nav, .onboard-content, .onboard-form-section { width: calc(100% - 36px); }

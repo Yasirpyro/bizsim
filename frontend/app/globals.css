@@ -153,7 +153,10 @@ a { color: inherit; text-decoration: none; }
 .lite-rooms { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 9px; padding: 22px 22px 52px; }
 .lite-rooms > div { display: grid; align-content: center; justify-items: start; gap: 4px; border: 1px solid var(--control-line); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--ink); }
 .lite-rooms small { color: var(--muted); }
-[dir="rtl"] body { font-family: "Noto Sans Arabic", var(--body-font); }
+[dir="rtl"] body { font-family: "Noto Sans Arabic Variable", var(--body-font); }
+[dir="rtl"] :is(.workspace-heading h1, .review-panel .panel-heading h2, .onboard-headline h1 em) { font-family: inherit; font-style: normal; }
+[dir="rtl"] :is(.breadcrumbs svg, .next-arrow) { transform: scaleX(-1); }
+.language-toggle { min-width: 34px; padding-inline: 7px; }
 
 @media (max-width: 1150px) {
   .app-shell { grid-template-columns: 170px minmax(0, 1fr); }

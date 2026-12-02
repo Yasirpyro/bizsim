@@ -183,7 +183,33 @@ function MentorOffice() {
   </group>;
 }
 
-function Cutaway({ units, day, service }: { units: number; day: number; service: boolean }) {
+type Packet = { id: number; agent: "world" | "coach" };
+
+function MarketPacket({ packet }: { packet?: Packet }) {
+  const object = useRef<Group>(null);
+  const last = useRef<number>(0);
+  const elapsed = useRef(1);
+  useFrame((_, delta) => {
+    if (!object.current || !packet) return;
+    if (last.current !== packet.id) {
+      last.current = packet.id;
+      elapsed.current = 0;
+    }
+    elapsed.current += delta;
+    const progress = Math.min(elapsed.current / 0.9, 1);
+    const destination = locations[packet.agent === "world" ? "Market Room" : "Mentor Office"];
+    object.current.visible = progress < 1;
+    object.current.position.set(destination[0] * progress, 1.45 + Math.sin(Math.PI * progress) * 0.3, destination[2] * progress);
+    object.current.rotation.y += delta * 4;
+  });
+  return <group ref={object} visible={false}>
+    <Block at={[0, 0, 0]} size={[0.25, 0.25, 0.25]} color="#efc496" glow="#efac6e" />
+  </group>;
+}
+
+function Cutaway({ units, day, service, packet, onRoom }: {
+  units: number; day: number; service: boolean; packet?: Packet; onRoom: (room: Room) => void;
+}) {
   return <group>
     <Block at={[0, -0.51, 0]} size={[10.95, 0.22, 8.64]} color="#29394c" />
     <Block at={[0, -0.26, 0]} size={[10.45, 0.34, 8.14]} color="#c29c75" />
@@ -202,7 +228,11 @@ function Cutaway({ units, day, service }: { units: number; day: number; service:
       <Block at={[x, 1.67, -3.84]} size={[0.046, 0.84, 0.025]} color="#ad916b" />
       <Block at={[x, 1.67, -3.84]} size={[0.83, 0.043, 0.025]} color="#ad916b" />
     </group>)}
-    <MentorOffice /><MarketRoom /><LedgerRoom /><Studio units={units} day={day} service={service} />
+    <group onClick={(event) => { event.stopPropagation(); onRoom("Mentor Office"); }}><MentorOffice /></group>
+    <group onClick={(event) => { event.stopPropagation(); onRoom("Market Room"); }}><MarketRoom /></group>
+    <group onClick={(event) => { event.stopPropagation(); onRoom("Ledger Room"); }}><LedgerRoom /></group>
+    <group onClick={(event) => { event.stopPropagation(); onRoom("Business Floor"); }}><Studio units={units} day={day} service={service} /></group>
+    <MarketPacket packet={packet} />
   </group>;
 }
 
@@ -254,8 +284,9 @@ class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export default function BusinessScene({ units, room, day, tour, service, fallback }: {
-  units: number; room?: Room; day: number; tour: boolean; service: boolean; fallback: ReactNode;
+export default function BusinessScene({ units, room, day, tour, service, packet, onRoom, fallback }: {
+  units: number; room?: Room; day: number; tour: boolean; service: boolean;
+  packet?: Packet; onRoom: (room: Room) => void; fallback: ReactNode;
 }) {
   const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   return <SceneBoundary fallback={fallback}>
@@ -266,7 +297,7 @@ export default function BusinessScene({ units, room, day, tour, service, fallbac
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8}
         shadow-camera-top={8} shadow-camera-bottom={-8} shadow-normalBias={0.026} />
       <directionalLight position={[6, 4, -4]} color="#9eb6e1" intensity={0.8} />
-      <Cutaway units={units} day={day} service={service} />
+      <Cutaway units={units} day={day} service={service} packet={reduced ? undefined : packet} onRoom={onRoom} />
     </Canvas>
   </SceneBoundary>;
 }
