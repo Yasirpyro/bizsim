@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "noEmit": true
+  },
+  "files": ["api.d.ts"]
+}

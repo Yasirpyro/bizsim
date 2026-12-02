@@ -8,3 +8,10 @@
 - Started the credits proof record. Credit redemption, usage proof, and Supabase provisioning are pending.
 
 The source files use their existing workspace names. The event brief is `docs/Buildathon'26.pdf`, the product spec is `docs/PRD (5).md`, the project guide is `codex (1).md`, and the images are in `ref-designs/`.
+
+## Phase 1
+
+- Added a seeded product engine with scripted demand and courier events.
+- Added in-memory run storage and a 30-day API loop.
+- Built a responsive workspace with a live ledger, past snapshots, a paid ads decision, and a four-room cutaway. The Lite view uses the same run state.
+- The product preview supports the clothing preset. Service simulation, Gemini calls, live SSE, persistent storage, and replay are pending.

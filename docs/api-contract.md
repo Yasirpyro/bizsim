@@ -35,4 +35,4 @@ Days start at zero for the initial snapshot. Decisions use days 1 through 30. Mo
 
 Each SSE frame has an `id` line for the run-local sequence number, an `event` line for the event type, and a `data` line with the JSON payload. The JSON repeats the ID and type. On reconnect, send `Last-Event-ID` to resume after the last accepted event. Agent activity and visual updates use the same sequence.
 
-These routes currently return HTTP 501. The engine, session ownership, storage, and stream replay are implementation work for later phases.
+The Phase 1 product preview implements demo analysis, blueprint create and update, run create, decision recording, and day advance. The remaining routes return HTTP 501. Run data is held in process memory.

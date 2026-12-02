@@ -4,6 +4,9 @@ from uuid import UUID
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from backend.app.product_runs import ProductRuns, StaleDay, UnknownResource
+from backend.engine.product import RuleViolation
+from backend.scenarios.config import PRODUCT
 from backend.schemas.models import (
     AdvanceRequest,
     AdvanceResult,
@@ -14,8 +17,11 @@ from backend.schemas.models import (
     CompareResult,
     DecisionRequest,
     DecisionSaved,
+    IdeaReady,
     IdeaRequest,
     IdeaResult,
+    IdeaUnsupported,
+    ProductBlueprint,
     ReplayRequest,
     ReplayResult,
     Report,
@@ -39,6 +45,7 @@ class BizSimAPI(FastAPI):
 
 
 app = BizSimAPI(title="BizSim", version="0.1.0", responses={501: {"model": ApiError}})
+product_runs = ProductRuns()
 
 
 class OperationPending(Exception):
@@ -51,13 +58,37 @@ async def handle_pending(_request: Request, _error: Exception) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=501)
 
 
+@app.exception_handler(UnknownResource)
+async def handle_unknown(_request: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(
+        ApiError(code="not_found", message=str(error)).model_dump(), status_code=404
+    )
+
+
+@app.exception_handler(StaleDay)
+async def handle_stale_day(_request: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(
+        ApiError(code="day_conflict", message=str(error)).model_dump(), status_code=409
+    )
+
+
+@app.exception_handler(RuleViolation)
+async def handle_rule(_request: Request, error: Exception) -> JSONResponse:
+    detail = {"loc": ["body"], "msg": str(error), "type": "value_error"}
+    return JSONResponse({"detail": [detail]}, status_code=422)
+
+
 def pending() -> Never:
     raise OperationPending
 
 
 @app.post("/ideas/analyze")
 def analyze_idea(body: IdeaRequest) -> IdeaResult:
-    pending()
+    if body.idea.casefold() == "karachi instagram clothing brand":
+        return IdeaReady(status="ready", blueprint=PRODUCT.blueprint)
+    return IdeaUnsupported(
+        status="unsupported", reason="The Phase 1 preview supports the Karachi clothing demo."
+    )
 
 
 @app.post("/ideas/clarify")
@@ -67,27 +98,31 @@ def clarify_idea(body: ClarifyRequest) -> IdeaResult:
 
 @app.post("/blueprints", status_code=201)
 def create_blueprint(body: Blueprint) -> BlueprintSaved:
-    pending()
+    if not isinstance(body, ProductBlueprint):
+        pending()
+    return product_runs.save_blueprint(body)
 
 
 @app.patch("/blueprints/{id}")
 def update_blueprint(id: UUID, body: Blueprint) -> BlueprintSaved:
-    pending()
+    if not isinstance(body, ProductBlueprint):
+        pending()
+    return product_runs.save_blueprint(body, id)
 
 
 @app.post("/runs", status_code=201)
 def create_run(body: RunRequest) -> RunState:
-    pending()
+    return product_runs.create(body)
 
 
 @app.post("/runs/{id}/decisions", status_code=201)
 def record_decision(id: UUID, body: DecisionRequest) -> DecisionSaved:
-    pending()
+    return product_runs.decide(id, body)
 
 
 @app.post("/runs/{id}/advance", responses={409: {"model": ApiError}})
 def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
-    pending()
+    return product_runs.advance(id, body.expected_day)
 
 
 @app.post("/runs/{id}/replay", status_code=201)
