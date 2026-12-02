@@ -30,7 +30,7 @@ const BusinessScene = dynamic(() => import("../scene/business-scene"), {
 type RoomName = "Business Floor" | "Ledger Room" | "Market Room" | "Mentor Office";
 const rooms: { name: RoomName; color: string; description: string }[] = [
   { name: "Business Floor", color: "sand", description: "Stock shelves, packing station and courier pickup." },
-  { name: "Ledger Room", color: "green", description: "Daily transactions and outstanding payments." },
+  { name: "Ledger Room", color: "amber", description: "Daily transactions and outstanding payments." },
   { name: "Market Room", color: "blue", description: "Customer demand and courier conditions." },
   { name: "Mentor Office", color: "lilac", description: "The Coach will use the ledger to explain outcomes." },
 ];
@@ -234,7 +234,7 @@ export default function Workspace() {
           </div>
           {error && <div className="error-state" role="alert">{error}{!current && <button className="quiet-button" type="button" onClick={restart} disabled={busy}>Retry</button>}</div>}
           <section className="metrics" aria-label="Run balances">
-            <Metric icon={<Wallet size={17} />} label="Cash on hand" value={position && pkr(position.cash_pkr)} detail="Available balance" color="green" />
+            <Metric icon={<Wallet size={17} />} label="Cash on hand" value={position && pkr(position.cash_pkr)} detail="Available balance" color="amber" />
             <Metric icon={<ArrowUpRight size={17} />} label="Revenue" value={position && pkr(position.revenue_pkr)} detail="Total recognised sales" color="blue" />
             <Metric icon={<Package size={17} />} label={service ? "Capacity" : "Inventory"}
               value={position?.model === "service" ? `${position.capacity_hours} hours` : units === undefined ? undefined : `${currency.format(units)} units`}
@@ -355,9 +355,9 @@ function LedgerEntry({ line }: { line: Api["LedgerLine"] }) {
   const cash = line.cash_change_pkr;
   const accrual = !cash && line.revenue_change_pkr;
   return <li className="ledger-row">
-    <span className={`ledger-icon ${cash < 0 ? "sand" : "green"}`}>{cash > 0 ? <ArrowDownLeft size={15} /> : cash < 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}</span>
+    <span className={`ledger-icon ${cash > 0 ? "blue" : "sand"}`}>{cash > 0 ? <ArrowDownLeft size={15} /> : cash < 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}</span>
     <span className="ledger-title"><strong>{line.description}</strong><small>{cash ? "Cash movement" : accrual ? "Accrued revenue" : "Recorded event"}</small></span>
-    <span className={cash < 0 ? "cash-change negative" : "cash-change"}>
+    <span className={`cash-change${cash < 0 ? " negative" : cash > 0 ? " inflow" : ""}`}>
       {cash ? `${cash < 0 ? "−" : "+"}${pkr(Math.abs(cash))}` : accrual ? pkr(accrual) : "—"}
     </span>
   </li>;

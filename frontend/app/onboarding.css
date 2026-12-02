@@ -1,6 +1,6 @@
 @import "lenis/dist/lenis.css";
 
-.onboard { color: #f5f3ee; background: #111b24; }
+.onboard { color: var(--ink); background: var(--canvas); }
 .onboard-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(780px, 94svh); display: flex; flex-direction: column; }
 .onboard-photo { z-index: -3; object-fit: cover; object-position: 50% 43%; }
 .onboard-shade { position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,#0f1b2aeb 0%,#142338ae 33%,#17263525 65%,transparent), linear-gradient(0deg,#101b25bc 0%,transparent 29%); }
@@ -11,16 +11,15 @@
 .onboard-nav nav a:last-child { padding: 8px 11px; border: 1px solid #e1eafa69; border-radius: 6px; background: #15232d91; }
 .onboard-content { display: grid; grid-template-columns: minmax(0, 1fr) 256px; align-items: end; flex: 1; gap: 30px; width: min(1350px, calc(100% - 96px)); margin-inline: auto; padding: 76px 0 53px; }
 .onboard-headline h1 { font-weight: 470; font-size: clamp(58px, 7.5vw, 112px); line-height: .94; letter-spacing: -.04em; margin: 0; }
-.onboard-headline h1 em { font-family: var(--display-accent); font-size: 1.15em; font-weight: 400; font-style: italic; line-height: .8; color: #f0c394; letter-spacing: -.012em; }
+.onboard-headline h1 em { font-family: var(--display-accent); font-size: 1.15em; font-weight: 400; font-style: italic; line-height: .8; color: var(--primary); letter-spacing: -.012em; }
 .onboard-headline > p { margin: 23px 0 24px; max-width: 34ch; font-size: 16px; line-height: 1.6; color: #eff2f6; text-wrap: pretty; }
 .onboard-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .onboard-primary, .onboard-secondary { display: inline-flex; align-items: center; justify-content: space-between; gap: 11px; min-height: 44px; padding: 10px 13px; border: 1px solid transparent; border-radius: 6px; font-size: 13px; font-weight: 660; transition: background 180ms, border-color 180ms; }
-.onboard-primary { color: #21190f; background: #f0c394; }
-.onboard-primary:hover { background: #ffdbb1; }
+.onboard-primary { color: var(--on-primary); background: var(--primary); }
+.onboard-primary:hover { background: var(--primary-hover); }
 .onboard-primary:disabled { opacity: .65; }
 .onboard-secondary { color: #f5f3ee; border-color: #e1eafa69; background: #15232d91; }
 .onboard-secondary:hover { background: #2b3e50; }
-.onboard :focus-visible { outline-color: #f0c394; }
 .onboard-demo { display: flex; flex-direction: column; gap: 15px; padding: 17px; border: 1px solid #d1e1ee64; border-radius: 10px; background: #162734db; color: #f5f3ee; transition: background 180ms; }
 .onboard-demo:hover { background: #263c4beb; }
 .demo-heading, .demo-meta, .demo-heading > span, .demo-meta > span { display: flex; align-items: center; gap: 7px; }

@@ -10,7 +10,7 @@ type Room = "Business Floor" | "Ledger Room" | "Market Room" | "Mentor Office";
 const walnut = "#966747";
 const timber = "#c79562";
 const paper = "#eee6d2";
-const moss = "#557b68";
+const steel = "#536579";
 const navy = "#486577";
 const locations: Record<Room, Vector> = {
   "Business Floor": [2.55, 0, 1.9],
@@ -43,7 +43,7 @@ function Plant({ at }: { at: Vector }) {
     <Round at={[0, 0.53, 0]} radius={0.025} height={0.54} color="#524c2e" />
     {[[-0.12, 0.57, 0.08], [0.11, 0.71, -0.04], [-0.02, 0.87, 0.04]].map(([x, y, z]) =>
       <mesh key={y} position={[x, y, z]} rotation={[0, x, x * 6]} scale={[0.17, 0.33, 0.12]} castShadow>
-        <sphereGeometry args={[1, 10, 8]} /><meshStandardMaterial color="#507c48" />
+        <sphereGeometry args={[1, 10, 8]} /><meshStandardMaterial color="#a27054" />
       </mesh>)}
   </group>;
 }
@@ -116,9 +116,9 @@ function Studio({ units, day, service }: { units: number; day: number; service: 
   return <group position={locations["Business Floor"]}>
     <Block at={[0, 0.012, 0]} size={[4.55, 0.025, 3.32]} color="#bd905f" />
     {[-1.7, 1.7].map((x) => [-1.24, -0.67].map((z) =>
-      <Block key={`${x}${z}`} at={[x, 0.92, z]} size={[0.08, 1.84, 0.08]} color="#4b6154" />))}
+      <Block key={`${x}${z}`} at={[x, 0.92, z]} size={[0.08, 1.84, 0.08]} color="#3b4b5b" />))}
     {[0.21, 0.73, 1.23, 1.8].map((y) =>
-      <Block key={y} at={[0, y, -0.95]} size={[3.56, 0.09, 0.66]} color={moss} />)}
+      <Block key={y} at={[0, y, -0.95]} size={[3.56, 0.09, 0.66]} color={steel} />)}
     {Array.from({ length: visibleStock }, (_, index) => {
       const shelf = Math.floor(index / 5);
       return <Parcel key={index} at={[-1.32 + (index % 5) * 0.65, 0.26 + shelf * 0.51, -0.95]} size={0.31 + (index % 3) * 0.052} color={index % 2 === 0 ? "#c29461" : "#d2a576"} />;
@@ -136,14 +136,14 @@ function Studio({ units, day, service }: { units: number; day: number; service: 
 
 function LedgerRoom() {
   return <group position={locations["Ledger Room"]}>
-    <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#89a497" />
+    <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#8b9bb0" />
     <Desk at={[-0.15, 0, -0.08]} width={2.16} />
     <Block at={[-0.4, 0.88, 0.02]} size={[0.58, 0.05, 0.39]} color="#944f39" />
     <Block at={[-0.4, 0.91, 0.04]} size={[0.52, 0.012, 0.35]} color={paper} />
     {[0, 1, 2].map((i) => <Block key={i} at={[-0.28, 0.919, -0.03 + i * 0.075]} size={[0.16, 0.008, 0.014]} color="#ac9782" />)}
-    <Block at={[0.49, 1.04, -0.26]} size={[0.66, 0.34, 0.41]} color="#547061" />
-    <Block at={[0.49, 1.08, -0.049]} size={[0.49, 0.14, 0.016]} color="#b9d7a1" />
-    <Person at={[0.63, 0, -0.79]} shirt="#8aa782" skin="#b98762" />
+    <Block at={[0.49, 1.04, -0.26]} size={[0.66, 0.34, 0.41]} color="#45566c" />
+    <Block at={[0.49, 1.08, -0.049]} size={[0.49, 0.14, 0.016]} color="#e8bc87" />
+    <Person at={[0.63, 0, -0.79]} shirt="#887ba5" skin="#b98762" />
     <Block at={[-1.5, 0.45, -0.9]} size={[0.82, 0.9, 0.52]} color={walnut} />
     {[0.31, 0.58, 0.84].map((y) => <Block key={y} at={[-1.5, y, -0.63]} size={[0.66, 0.043, 0.024]} color="#d9b98a" />)}
     <Plant at={[-1.82, 0, 1.06]} />
@@ -152,15 +152,15 @@ function LedgerRoom() {
 
 function MarketRoom() {
   return <group position={locations["Market Room"]}>
-    <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#819ca4" />
+    <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#8299b6" />
     <Block at={[0.1, 1.76, -1.47]} size={[2.86, 1.37, 0.095]} color={navy} />
-    <Block at={[0.1, 1.76, -1.41]} size={[2.65, 1.19, 0.025]} color="#d6dacc" />
+    <Block at={[0.1, 1.76, -1.41]} size={[2.65, 1.19, 0.025]} color="#e1d6c8" />
     {[-0.82, -0.25, 0.22, 0.68, 1.05].map((x, i) =>
-      <Block key={x} at={[x, 1.5 + (i % 3) * 0.26, -1.38]} size={[0.25, 0.23, 0.021]} color={["#699584", "#d0a46e", "#8ba6ac"][i % 3]} rotation={(i - 2) * 0.09} />)}
+      <Block key={x} at={[x, 1.5 + (i % 3) * 0.26, -1.38]} size={[0.25, 0.23, 0.021]} color={["#8e91b0", "#d0a46e", "#88a1c3"][i % 3]} rotation={(i - 2) * 0.09} />)}
     <Desk at={[0.08, 0, 0.04]} width={1.86} color="#bdab91" />
-    <Block at={[-0.45, 0.91, 0.08]} size={[0.27, 0.1, 0.46]} color="#3c5155" />
+    <Block at={[-0.45, 0.91, 0.08]} size={[0.27, 0.1, 0.46]} color="#3b4d63" />
     <Block at={[0.28, 0.91, -0.02]} size={[0.47, 0.09, 0.33]} color="#ded8b9" />
-    <Person at={[0.52, 0, -0.77]} shirt="#7a9baa" skin="#a27051" />
+    <Person at={[0.52, 0, -0.77]} shirt="#7e9fbe" skin="#a27051" />
     <Plant at={[1.68, 0, -0.94]} />
   </group>;
 }
@@ -169,15 +169,15 @@ function MentorOffice() {
   return <group position={locations["Mentor Office"]}>
     <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#a399af" />
     <Block at={[0.5, 1.69, -1.51]} size={[2.17, 1.18, 0.11]} color="#635a70" />
-    <Block at={[0.5, 1.69, -1.44]} size={[2.02, 1.02, 0.04]} color="#dfdfd0" />
-    <Block at={[1.14, 1.93, -1.40]} size={[0.32, 0.29, 0.025]} color="#b9bb84" rotation={0.11} />
+    <Block at={[0.5, 1.69, -1.44]} size={[2.02, 1.02, 0.04]} color="#e0d9cf" />
+    <Block at={[1.14, 1.93, -1.40]} size={[0.32, 0.29, 0.025]} color="#bd9972" rotation={0.11} />
     <Block at={[1.13, 1.52, -1.40]} size={[0.29, 0.3, 0.025]} color="#ad9eaf" rotation={-0.10} />
     <Block at={[-1.53, 0.83, -1.12]} size={[0.79, 1.65, 0.49]} color={walnut} />
     {[0.46, 0.96, 1.47].map((y) => <Block key={y} at={[-1.53, y, -0.85]} size={[0.69, 0.07, 0.07]} color={timber} />)}
-    {["#a78077", "#aab377", "#7f958b", "#d1b891"].map((color, index) =>
+    {["#a78077", "#936e56", "#7f8eab", "#d1b891"].map((color, index) =>
       <Block key={color} at={[-1.76 + index * 0.15, 1.15, -0.84]} size={[0.12, 0.34, 0.11]} color={color} />)}
     <Desk at={[0.14, 0, 0.35]} width={1.81} />
-    <Round at={[0.62, 0.94, 0.36]} radius={0.08} top={0.12} height={0.14} color="#d6dfbc" />
+    <Round at={[0.62, 0.94, 0.36]} radius={0.08} top={0.12} height={0.14} color="#e5d5bc" />
     <Block at={[-0.29, 0.887, 0.26]} size={[0.53, 0.045, 0.38]} color="#766683" />
     <Person at={[0.08, 0, -0.65]} shirt="#ad92a9" skin="#ad7858" />
   </group>;
@@ -185,7 +185,7 @@ function MentorOffice() {
 
 function Cutaway({ units, day, service }: { units: number; day: number; service: boolean }) {
   return <group>
-    <Block at={[0, -0.51, 0]} size={[10.95, 0.22, 8.64]} color="#233e34" />
+    <Block at={[0, -0.51, 0]} size={[10.95, 0.22, 8.64]} color="#29394c" />
     <Block at={[0, -0.26, 0]} size={[10.45, 0.34, 8.14]} color="#c29c75" />
     <Block at={[0, -0.07, 0]} size={[10.52, 0.13, 8.16]} color="#debf8c" />
     <Block at={[0, 1.22, -4.05]} size={[10.48, 2.44, 0.22]} color="#ded3b5" />
@@ -261,11 +261,11 @@ export default function BusinessScene({ units, room, day, tour, service, fallbac
   return <SceneBoundary fallback={fallback}>
     <Canvas shadows="soft" orthographic frameloop={reduced ? "demand" : "always"} dpr={[1, 1.4]} fallback={fallback} aria-hidden="true">
       <View room={room} tour={tour && !reduced} />
-      <hemisphereLight color="#fff3db" groundColor="#6d8271" intensity={2.2} />
+      <hemisphereLight color="#fff3db" groundColor="#6b798f" intensity={2.2} />
       <directionalLight position={[-3, 8, 5]} color="#ffe4bc" intensity={2.8} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8}
         shadow-camera-top={8} shadow-camera-bottom={-8} shadow-normalBias={0.026} />
-      <directionalLight position={[6, 4, -4]} color="#a5c7bb" intensity={0.8} />
+      <directionalLight position={[6, 4, -4]} color="#9eb6e1" intensity={0.8} />
       <Cutaway units={units} day={day} service={service} />
     </Canvas>
   </SceneBoundary>;
