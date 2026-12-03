@@ -37,4 +37,6 @@ Days start at zero for the initial snapshot. Decisions use days 1 through 30. Mo
 
 Each SSE frame has an `id` line for the run-local sequence number, an `event` line for the event type, and a `data` line with the JSON payload. The JSON repeats the ID and type. On reconnect, send `Last-Event-ID` to resume after the last accepted event. Agent activity and visual updates use the same sequence.
 
+The P0 contract defines decision cards, decision records, numeric assumptions, claims with verified metrics, and the second version of the stress test and report. The new stream events are `decision_required`, `decision_applied`, and `report_progress`. Earlier saved events can omit the new tool result, late message, and invocation metrics fields. The version 1 report route stays available while the new report route is built.
+
 The preview implements these routes. Replay branches are read-only. Replay uses the original seed and the recorded market inputs until the first changed day result. Later days use the World Agent or its fallback. The compare route uses the same day for both runs. Report and stress test require day 30. Firebase stores run data and event history when a project is configured. Local development can use the memory store.

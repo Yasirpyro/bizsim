@@ -27,11 +27,32 @@ class ContractTests(unittest.TestCase):
                 "validation_result",
                 "engine_applied",
                 "day_advanced",
+                "decision_required",
+                "decision_applied",
+                "report_progress",
                 "fallback_used",
                 "error",
             },
         )
         self.assertIn("application/json", responses["501"]["content"])
+
+    def test_openapi_contains_frozen_p0_models(self) -> None:
+        schemas = app.openapi()["components"]["schemas"]
+        for name in (
+            "AlternativeResult",
+            "AssumptionItem",
+            "CardAnswer",
+            "Claim",
+            "DecisionCard",
+            "DecisionRecord",
+            "ReportJob",
+            "ReportV2",
+            "StressResultV2",
+        ):
+            with self.subTest(name=name):
+                self.assertIn(name, schemas)
+        self.assertIn("late", schemas["AgentMessage"]["properties"])
+        self.assertIn("result_summary", schemas["ToolCalled"]["properties"])
 
     def test_stream_rejects_unknown_event_types(self) -> None:
         with self.assertRaises(ValidationError):

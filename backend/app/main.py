@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from pydantic.json_schema import models_json_schema
 from starlette.middleware.base import RequestResponseEndpoint
 
 from backend.agents.controller import CHECKPOINTS, coach, world
@@ -23,6 +24,7 @@ from backend.schemas.models import (
     ApiError,
     Blueprint,
     BlueprintSaved,
+    CardAnswer,
     ClarifyRequest,
     CompareResult,
     DecisionRequest,
@@ -32,6 +34,8 @@ from backend.schemas.models import (
     ReplayRequest,
     ReplayResult,
     Report,
+    ReportJob,
+    ReportV2,
     RunChoices,
     RunRequest,
     RunSession,
@@ -50,6 +54,18 @@ class BizSimAPI(FastAPI):
         media_types = schema["paths"][STREAM_PATH]["get"]["responses"]["200"]["content"]
         if "application/json" in media_types:
             media_types["text/event-stream"] = media_types.pop("application/json")
+        components = schema["components"]["schemas"]
+        if "ReportV2" not in components:
+            _, definitions = models_json_schema(
+                [
+                    (CardAnswer, "validation"),
+                    (ReportJob, "serialization"),
+                    (ReportV2, "serialization"),
+                ],
+                ref_template="#/components/schemas/{model}",
+            )
+            for name, definition in definitions["$defs"].items():
+                components.setdefault(name, definition)
         return schema
 
 

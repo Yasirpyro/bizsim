@@ -250,6 +250,11 @@ export interface components {
         AdvanceRequest: {
             /** Expected Day */
             expected_day: number;
+            /**
+             * Auto Default
+             * @default false
+             */
+            auto_default: boolean;
         };
         /** AdvanceResult */
         AdvanceResult: {
@@ -258,6 +263,9 @@ export interface components {
             ledger: components["schemas"]["LedgerLine"][];
             /** Decisions */
             decisions: components["schemas"]["DecisionSaved"][];
+            pending_card?: components["schemas"]["DecisionCard"] | null;
+            /** Decision Records */
+            decision_records?: components["schemas"]["DecisionRecord"][];
         };
         /** AgentCallStarted */
         AgentCallStarted: {
@@ -325,9 +333,14 @@ export interface components {
             /** Summary */
             summary: string;
             /** Claims */
-            claims: components["schemas"]["CitedClaim"][];
+            claims: (components["schemas"]["Claim"] | components["schemas"]["CitedClaim"])[];
             /** Latency Ms */
             latency_ms: number;
+            /**
+             * Late
+             * @default false
+             */
+            late: boolean;
         };
         /** AllocateCapacity */
         AllocateCapacity: {
@@ -366,6 +379,29 @@ export interface components {
              */
             label: "Simulated assumption";
         };
+        /** AssumptionItem */
+        AssumptionItem: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "benchmark" | "assumption";
+            /** Rationale */
+            rationale: string;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+        };
         /** BlueprintSaved */
         BlueprintSaved: {
             /**
@@ -376,12 +412,38 @@ export interface components {
             /** Blueprint */
             blueprint: components["schemas"]["ProductBlueprint"] | components["schemas"]["ServiceBlueprint"];
         };
+        /** CardOption */
+        CardOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            preview: components["schemas"]["DecisionPreview"];
+        };
         /** CitedClaim */
         CitedClaim: {
             /** Text */
             text: string;
             /** Citations */
             citations: (components["schemas"]["DayCitation"] | components["schemas"]["LedgerCitation"])[];
+        };
+        /** Claim */
+        Claim: {
+            /** Text */
+            text: string;
+            /** Metrics */
+            metrics: components["schemas"]["ClaimMetric"][];
+            /** Citations */
+            citations: (components["schemas"]["DayCitation"] | components["schemas"]["LedgerCitation"])[];
+        };
+        /** ClaimMetric */
+        ClaimMetric: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+            /** Tool Call Id */
+            tool_call_id: string;
         };
         /** ClarifyRequest */
         ClarifyRequest: {
@@ -457,6 +519,52 @@ export interface components {
             /** Day */
             day: number;
         };
+        /** DecisionApplied */
+        DecisionApplied: {
+            /** Id */
+            id: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "decision_applied";
+            decision: components["schemas"]["DecisionRecord"];
+        };
+        /** DecisionCard */
+        DecisionCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Day */
+            day: number;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Character
+             * @enum {string}
+             */
+            character: "supplier" | "client" | "customer" | "landlord";
+            /** Dialogue */
+            dialogue: string;
+            /** Options */
+            options: components["schemas"]["CardOption"][];
+            /** Default Option Id */
+            default_option_id: string;
+            /** Deadline Day */
+            deadline_day: number;
+        };
         /** DecisionOffer */
         DecisionOffer: {
             /**
@@ -476,12 +584,58 @@ export interface components {
             /** Action */
             action: components["schemas"]["StockPurchase"] | components["schemas"]["PriceUpdate"] | components["schemas"]["Marketing"] | components["schemas"]["Delivery"] | components["schemas"]["ReturnResponse"] | components["schemas"]["TermsUpdate"] | components["schemas"]["AllocateCapacity"] | components["schemas"]["ClientWork"] | components["schemas"]["EventResponse"];
         };
+        /** DecisionPreview */
+        DecisionPreview: {
+            /** Cash Impact Pkr */
+            cash_impact_pkr: number;
+            /**
+             * Horizon Days
+             * @default 7
+             * @constant
+             */
+            horizon_days: 7;
+        };
+        /** DecisionRecord */
+        DecisionRecord: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Option Id */
+            option_id: string;
+            /** Day */
+            day: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "auto_default";
+        };
         /** DecisionRequest */
         DecisionRequest: {
             /** Day */
             day: number;
             /** Action */
             action: components["schemas"]["StockPurchase"] | components["schemas"]["PriceUpdate"] | components["schemas"]["Marketing"] | components["schemas"]["Delivery"] | components["schemas"]["ReturnResponse"] | components["schemas"]["TermsUpdate"] | components["schemas"]["AllocateCapacity"] | components["schemas"]["ClientWork"] | components["schemas"]["EventResponse"];
+        };
+        /** DecisionRequired */
+        DecisionRequired: {
+            /** Id */
+            id: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "decision_required";
+            card: components["schemas"]["DecisionCard"];
         };
         /** DecisionSaved */
         DecisionSaved: {
@@ -723,8 +877,15 @@ export interface components {
             };
             /** Marketing Cost Pkr */
             marketing_cost_pkr: number;
+            /**
+             * Owner Draw Pkr
+             * @default 40000
+             */
+            owner_draw_pkr: number;
             /** Assumptions */
             assumptions: components["schemas"]["Assumption"][];
+            /** Assumption Items */
+            assumption_items?: components["schemas"]["AssumptionItem"][];
             /** Constraints */
             constraints: string[];
             /**
@@ -778,6 +939,8 @@ export interface components {
             decision_id: string;
             /** Alternative */
             alternative?: (components["schemas"]["StockPurchase"] | components["schemas"]["PriceUpdate"] | components["schemas"]["Marketing"] | components["schemas"]["Delivery"] | components["schemas"]["ReturnResponse"] | components["schemas"]["TermsUpdate"] | components["schemas"]["AllocateCapacity"] | components["schemas"]["ClientWork"] | components["schemas"]["EventResponse"]) | null;
+            /** Alternative Option Id */
+            alternative_option_id?: string | null;
         };
         /** ReplayResult */
         ReplayResult: {
@@ -813,6 +976,35 @@ export interface components {
             lessons: components["schemas"]["CitedClaim"][];
             stress: components["schemas"]["StressResult"];
         };
+        /** ReportProgress */
+        ReportProgress: {
+            /** Id */
+            id: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "report_progress";
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "queued" | "stress" | "alternatives" | "pdf" | "complete" | "failed";
+            /** Percent */
+            percent: number;
+        };
         /** ReturnResponse */
         ReturnResponse: {
             /**
@@ -841,6 +1033,7 @@ export interface components {
             rider_id?: string | null;
             /** Offers */
             offers: components["schemas"]["DecisionOffer"][];
+            pending_card?: components["schemas"]["DecisionCard"] | null;
         };
         /** RunRequest */
         RunRequest: {
@@ -866,6 +1059,7 @@ export interface components {
             days: components["schemas"]["AdvanceResult"][];
             /** Pending Decisions */
             pending_decisions: components["schemas"]["DecisionSaved"][];
+            pending_card?: components["schemas"]["DecisionCard"] | null;
         };
         /** RunState */
         RunState: {
@@ -906,8 +1100,15 @@ export interface components {
             };
             /** Marketing Cost Pkr */
             marketing_cost_pkr: number;
+            /**
+             * Owner Draw Pkr
+             * @default 40000
+             */
+            owner_draw_pkr: number;
             /** Assumptions */
             assumptions: components["schemas"]["Assumption"][];
+            /** Assumption Items */
+            assumption_items?: components["schemas"]["AssumptionItem"][];
             /** Constraints */
             constraints: string[];
             /**
@@ -1094,6 +1295,8 @@ export interface components {
             tool: string;
             /** Input Summary */
             input_summary: string;
+            /** Result Summary */
+            result_summary?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1145,6 +1348,182 @@ export interface components {
             detail?: string | null;
             /** Latency Ms */
             latency_ms: number;
+            /** Model */
+            model?: string | null;
+            /** Http Status */
+            http_status?: number | null;
+            /** Ttft Ms */
+            ttft_ms?: number | null;
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Thinking Tokens */
+            thinking_tokens?: number | null;
+            /** Failure Reason */
+            failure_reason?: ("timeout" | "429" | "schema" | "other") | null;
+        };
+        /** AlternativeResult */
+        AlternativeResult: {
+            /** Change Label */
+            change_label: string;
+            /** Params */
+            params: {
+                [key: string]: number | string | boolean;
+            };
+            /** Delta Net Profit */
+            delta_net_profit: number;
+            /** Delta Profit Chance Bps */
+            delta_profit_chance_bps: number;
+            /** Delta Min Cash */
+            delta_min_cash: number;
+            /** Delta Runway Days */
+            delta_runway_days: number;
+        };
+        /** CardAnswer */
+        CardAnswer: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Option Id */
+            option_id: string;
+        };
+        /** CashBin */
+        CashBin: {
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Count */
+            count: number;
+        };
+        /** DecisionImpact */
+        DecisionImpact: {
+            /**
+             * Decision Id
+             * Format: uuid
+             */
+            decision_id: string;
+            /** Day */
+            day: number;
+            /** Choice Label */
+            choice_label: string;
+            alternative: components["schemas"]["AlternativeResult"];
+        };
+        /** ReportJob */
+        ReportJob: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "failed";
+        };
+        /** ReportV2 */
+        ReportV2: {
+            run: components["schemas"]["RunState"];
+            /** Initial Capital Pkr */
+            initial_capital_pkr: number;
+            /** Margin Bps */
+            margin_bps: number | null;
+            /** Score Formula */
+            score_formula: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "viable" | "viable_with_conditions" | "risky" | "not_viable";
+            /** Score */
+            score: number;
+            /** Score Components */
+            score_components: components["schemas"]["ScoreComponent"][];
+            stress: components["schemas"]["StressResultV2"];
+            /** Top Improvements */
+            top_improvements: components["schemas"]["AlternativeResult"][];
+            /** Sensitivity */
+            sensitivity: components["schemas"]["SensitivityResult"][];
+            /** Best Decisions */
+            best_decisions: components["schemas"]["DecisionImpact"][];
+            /** Worst Decisions */
+            worst_decisions: components["schemas"]["DecisionImpact"][];
+            /** Assumptions Used */
+            assumptions_used: components["schemas"]["AssumptionItem"][];
+            /** Narrative */
+            narrative: components["schemas"]["Claim"][];
+            /**
+             * Hosted Url
+             * @default null
+             */
+            hosted_url: string | null;
+            /**
+             * Pdf Url
+             * @default null
+             */
+            pdf_url: string | null;
+        };
+        /** ScoreComponent */
+        ScoreComponent: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Weight Bps */
+            weight_bps: number;
+            /** Value */
+            value: number;
+            /** Detail */
+            detail: string;
+        };
+        /** SensitivityResult */
+        SensitivityResult: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Delta Net Profit Low */
+            delta_net_profit_low: number;
+            /** Delta Net Profit High */
+            delta_net_profit_high: number;
+        };
+        /** StressResultV2 */
+        StressResultV2: {
+            /**
+             * Runs
+             * @constant
+             */
+            runs: 200;
+            /** Profit Chance Bps */
+            profit_chance_bps: number;
+            /** Ruin Chance Bps */
+            ruin_chance_bps: number;
+            /** Cash P10 */
+            cash_p10: number;
+            /** Cash P50 */
+            cash_p50: number;
+            /** Cash P90 */
+            cash_p90: number;
+            /** Runway P10 */
+            runway_p10: number;
+            /** Runway P50 */
+            runway_p50: number;
+            /** Payback Day P50 */
+            payback_day_p50: number | null;
+            /** Histogram */
+            histogram: components["schemas"]["CashBin"][];
+            /** Varied Factors */
+            varied_factors: string[];
+            /**
+             * Label
+             * @default Simulated, not a prediction.
+             * @constant
+             */
+            label: "Simulated, not a prediction.";
         };
     };
     responses: never;
@@ -1729,7 +2108,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["AgentCallStarted"] | components["schemas"]["ToolCalled"] | components["schemas"]["AgentMessage"] | components["schemas"]["ValidationResult"] | components["schemas"]["EngineApplied"] | components["schemas"]["DayAdvanced"] | components["schemas"]["FallbackUsed"] | components["schemas"]["StreamError"];
+                    "text/event-stream": components["schemas"]["AgentCallStarted"] | components["schemas"]["ToolCalled"] | components["schemas"]["AgentMessage"] | components["schemas"]["ValidationResult"] | components["schemas"]["EngineApplied"] | components["schemas"]["DayAdvanced"] | components["schemas"]["DecisionRequired"] | components["schemas"]["DecisionApplied"] | components["schemas"]["ReportProgress"] | components["schemas"]["FallbackUsed"] | components["schemas"]["StreamError"];
                 };
             };
             /** @description Validation Error */

@@ -175,7 +175,7 @@ export default function Workspace() {
     setError("");
     try {
       const result = await post<Api["AdvanceResult"]>(
-        `/runs/${current.id}/advance`, { expected_day: current.day } satisfies Api["AdvanceRequest"],
+        `/runs/${current.id}/advance`, { expected_day: current.day, auto_default: false } satisfies Api["AdvanceRequest"],
       );
       setHistory((days) => {
         const updated = { run: result.run, ledger: result.ledger, decisions: result.decisions };

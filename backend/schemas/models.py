@@ -1,7 +1,14 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    StringConstraints,
+    model_validator,
+)
 
 Day = Annotated[int, Field(strict=True, ge=1, le=30)]
 SnapshotDay = Annotated[int, Field(strict=True, ge=0, le=30)]
@@ -11,6 +18,8 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Locale = Literal["en", "ur"]
 PaymentTerms = Literal["advance", "milestone", "net_15", "net_30"]
 Agent = Literal["world", "coach"]
+PercentScore = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+MetricValue = int | Annotated[float, Field(allow_inf_nan=False)]
 
 
 class Contract(BaseModel):
@@ -33,6 +42,22 @@ class Assumption(Contract):
     label: Literal["Simulated assumption"] = "Simulated assumption"
 
 
+class AssumptionItem(Contract):
+    key: Text
+    value: MetricValue
+    low: MetricValue
+    high: MetricValue
+    source: Literal["user", "benchmark", "assumption"]
+    rationale: Text
+    confirmed: bool = False
+
+    @model_validator(mode="after")
+    def check_range(self) -> "AssumptionItem":
+        if not self.low <= self.value <= self.high:
+            raise ValueError("Value must be within the assumption range.")
+        return self
+
+
 class Offer(Contract):
     id: Text
     name: Text
@@ -48,7 +73,9 @@ class BlueprintFields(Contract):
     starting_capital_pkr: Pkr
     operating_costs_pkr: dict[str, Pkr]
     marketing_cost_pkr: Pkr
+    owner_draw_pkr: Pkr = 40_000
     assumptions: list[Assumption]
+    assumption_items: list[AssumptionItem] = Field(default_factory=list)
     constraints: list[Text]
 
 
@@ -187,8 +214,52 @@ class DecisionSaved(DecisionRequest):
     id: UUID
 
 
+class DecisionPreview(Contract):
+    cash_impact_pkr: int
+    horizon_days: Literal[7] = 7
+
+
+class CardOption(Contract):
+    id: Text
+    label: Text
+    preview: DecisionPreview
+
+
+class DecisionCard(Contract):
+    id: UUID
+    day: Day
+    event_id: UUID
+    character: Literal["supplier", "client", "customer", "landlord"]
+    dialogue: Text
+    options: Annotated[list[CardOption], Field(min_length=2, max_length=3)]
+    default_option_id: Text
+    deadline_day: Day
+
+    @model_validator(mode="after")
+    def check_options(self) -> "DecisionCard":
+        ids = {option.id for option in self.options}
+        if len(ids) != len(self.options) or self.default_option_id not in ids:
+            raise ValueError("Card options must have unique IDs and include the default.")
+        if self.deadline_day < self.day:
+            raise ValueError("The deadline must be on or after the card day.")
+        return self
+
+
+class DecisionRecord(Contract):
+    card_id: UUID
+    option_id: Text
+    day: Day
+    source: Literal["user", "auto_default"]
+
+
+class CardAnswer(Contract):
+    card_id: UUID
+    option_id: Text
+
+
 class AdvanceRequest(Contract):
     expected_day: SnapshotDay
+    auto_default: bool = False
 
 
 class Finance(Contract):
@@ -238,12 +309,15 @@ class AdvanceResult(Contract):
     run: RunState
     ledger: list[LedgerLine]
     decisions: list[DecisionSaved]
+    pending_card: DecisionCard | None = None
+    decision_records: list[DecisionRecord] = Field(default_factory=list)
 
 
 class RunSession(Contract):
     blueprint: Blueprint
     days: list[AdvanceResult]
     pending_decisions: list[DecisionSaved]
+    pending_card: DecisionCard | None = None
 
 
 class DecisionOption(Contract):
@@ -262,11 +336,13 @@ class RunChoices(Contract):
     supplier_id: Text | None = None
     rider_id: Text | None = None
     offers: list[DecisionOffer]
+    pending_card: DecisionCard | None = None
 
 
 class ReplayRequest(Contract):
     decision_id: UUID
     alternative: Action | None = None
+    alternative_option_id: Text | None = None
 
 
 class ReplayResult(Contract):
@@ -306,6 +382,94 @@ Citation = Annotated[DayCitation | LedgerCitation, Field(discriminator="kind")]
 class CitedClaim(Contract):
     text: Text
     citations: Annotated[list[Citation], Field(min_length=1)]
+
+
+class ClaimMetric(Contract):
+    name: Text
+    value: MetricValue
+    tool_call_id: Text
+
+
+class Claim(Contract):
+    text: Text
+    metrics: Annotated[list[ClaimMetric], Field(min_length=1)]
+    citations: Annotated[list[Citation], Field(min_length=1)]
+
+
+class AlternativeResult(Contract):
+    change_label: Text
+    params: dict[Text, MetricValue | str | bool]
+    delta_net_profit: int
+    delta_profit_chance_bps: Annotated[int, Field(ge=-10_000, le=10_000)]
+    delta_min_cash: int
+    delta_runway_days: int
+
+
+class CashBin(Contract):
+    low: int
+    high: int
+    count: NonNegativeInt
+
+
+class StressResultV2(Contract):
+    runs: Literal[200]
+    profit_chance_bps: BasisPoints
+    ruin_chance_bps: BasisPoints
+    cash_p10: int
+    cash_p50: int
+    cash_p90: int
+    runway_p10: NonNegativeInt
+    runway_p50: NonNegativeInt
+    payback_day_p50: Day | None
+    histogram: Annotated[list[CashBin], Field(min_length=10, max_length=10)]
+    varied_factors: Annotated[list[Text], Field(min_length=1)]
+    label: Literal["Simulated, not a prediction."] = "Simulated, not a prediction."
+
+
+class ScoreComponent(Contract):
+    key: Text
+    label: Text
+    weight_bps: BasisPoints
+    value: PercentScore
+    detail: Text
+
+
+class SensitivityResult(Contract):
+    key: Text
+    label: Text
+    delta_net_profit_low: int
+    delta_net_profit_high: int
+
+
+class DecisionImpact(Contract):
+    decision_id: UUID
+    day: Day
+    choice_label: Text
+    alternative: AlternativeResult
+
+
+class ReportV2(Contract):
+    run: RunState
+    initial_capital_pkr: Pkr
+    margin_bps: int | None
+    score_formula: Text
+    verdict: Literal["viable", "viable_with_conditions", "risky", "not_viable"]
+    score: Annotated[int, Field(ge=0, le=100)]
+    score_components: Annotated[list[ScoreComponent], Field(min_length=6, max_length=6)]
+    stress: StressResultV2
+    top_improvements: Annotated[list[AlternativeResult], Field(min_length=3, max_length=3)]
+    sensitivity: list[SensitivityResult]
+    best_decisions: list[DecisionImpact]
+    worst_decisions: list[DecisionImpact]
+    assumptions_used: list[AssumptionItem]
+    narrative: list[Claim]
+    hosted_url: Text | None = None
+    pdf_url: Text | None = None
+
+
+class ReportJob(Contract):
+    job_id: UUID
+    status: Literal["queued", "running", "failed"]
 
 
 class StressResult(Contract):

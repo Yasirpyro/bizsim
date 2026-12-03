@@ -46,3 +46,15 @@ The source files use their existing workspace names. The event brief is `docs/Bu
 - Verified both 30-day demos against the Firebase emulator, desktop and mobile replay, and the printed viability report. The browser accessibility audit reported no automated violations in the ten tested states. The workspace fits widths down to 320px.
 - Verified live Gemini tool calls and the scripted fallback. The World Agent timed out on one service checkpoint, and the simulation continued with the fallback.
 - Hosting, hosted smoke testing, credits proof, and submission are release tasks. Record the demo after the hosted build has been tested.
+
+## P0 improvement brief
+
+```text
+TASK: C0
+DONE: Define and freeze the P0 models and stream events. Regenerate OpenAPI and TypeScript.
+FILES: backend/schemas/models.py, backend/schemas/stream.py, backend/app/main.py, backend/agents/controller.py, backend/tests/test_contract.py, frontend/app/workspace.tsx, shared/openapi.json, shared/api.d.ts, docs/api-contract.md
+TESTS: 18 passed, 1 emulator test skipped. Backend and frontend static checks passed.
+METRICS: All 7 requested models and all 3 new stream events appear in OpenAPI.
+BLOCKERS: None.
+NEXT: Start T1, T2, T6, and T8 in parallel.
+```

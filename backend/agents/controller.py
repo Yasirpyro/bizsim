@@ -200,7 +200,7 @@ class AgentCall:
                 attempt=self.attempt,
                 type="agent_message",
                 summary=summary,
-                claims=claims,
+                claims=list(claims),
                 latency_ms=self.latency_ms,
             ),
         )

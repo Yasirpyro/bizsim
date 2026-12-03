@@ -834,6 +834,15 @@
                       "$ref": "#/components/schemas/DayAdvanced"
                     },
                     {
+                      "$ref": "#/components/schemas/DecisionRequired"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DecisionApplied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReportProgress"
+                    },
+                    {
                       "$ref": "#/components/schemas/FallbackUsed"
                     },
                     {
@@ -849,6 +858,9 @@
                       "validation_result": "#/components/schemas/ValidationResult",
                       "engine_applied": "#/components/schemas/EngineApplied",
                       "day_advanced": "#/components/schemas/DayAdvanced",
+                      "decision_required": "#/components/schemas/DecisionRequired",
+                      "decision_applied": "#/components/schemas/DecisionApplied",
+                      "report_progress": "#/components/schemas/ReportProgress",
                       "fallback_used": "#/components/schemas/FallbackUsed",
                       "error": "#/components/schemas/StreamError"
                     }
@@ -891,6 +903,11 @@
             "maximum": 30.0,
             "minimum": 0.0,
             "title": "Expected Day"
+          },
+          "auto_default": {
+            "type": "boolean",
+            "title": "Auto Default",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -918,6 +935,23 @@
             },
             "type": "array",
             "title": "Decisions"
+          },
+          "pending_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_records": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecord"
+            },
+            "type": "array",
+            "title": "Decision Records"
           }
         },
         "additionalProperties": false,
@@ -1038,7 +1072,14 @@
           },
           "claims": {
             "items": {
-              "$ref": "#/components/schemas/CitedClaim"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Claim"
+                },
+                {
+                  "$ref": "#/components/schemas/CitedClaim"
+                }
+              ]
             },
             "type": "array",
             "title": "Claims"
@@ -1047,6 +1088,11 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Latency Ms"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -1150,6 +1196,78 @@
         ],
         "title": "Assumption"
       },
+      "AssumptionItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Key"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "High"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "benchmark",
+              "assumption"
+            ],
+            "title": "Source"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Rationale"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "title": "Confirmed",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "low",
+          "high",
+          "source",
+          "rationale"
+        ],
+        "title": "AssumptionItem"
+      },
       "BlueprintSaved": {
         "properties": {
           "id": {
@@ -1183,6 +1301,31 @@
           "blueprint"
         ],
         "title": "BlueprintSaved"
+      },
+      "CardOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/DecisionPreview"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "preview"
+        ],
+        "title": "CardOption"
       },
       "CitedClaim": {
         "properties": {
@@ -1221,6 +1364,86 @@
           "citations"
         ],
         "title": "CitedClaim"
+      },
+      "Claim": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimMetric"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Metrics"
+          },
+          "citations": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/DayCitation"
+                },
+                {
+                  "$ref": "#/components/schemas/LedgerCitation"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "day": "#/components/schemas/DayCitation",
+                  "ledger": "#/components/schemas/LedgerCitation"
+                }
+              }
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Citations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "metrics",
+          "citations"
+        ],
+        "title": "Claim"
+      },
+      "ClaimMetric": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value"
+          },
+          "tool_call_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Tool Call Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "value",
+          "tool_call_id"
+        ],
+        "title": "ClaimMetric"
       },
       "ClarifyRequest": {
         "properties": {
@@ -1408,6 +1631,112 @@
         ],
         "title": "DayCitation"
       },
+      "DecisionApplied": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "type": {
+            "type": "string",
+            "const": "decision_applied",
+            "title": "Type"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecisionRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "type",
+          "decision"
+        ],
+        "title": "DecisionApplied"
+      },
+      "DecisionCard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "character": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "client",
+              "customer",
+              "landlord"
+            ],
+            "title": "Character"
+          },
+          "dialogue": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Dialogue"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/CardOption"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 2,
+            "title": "Options"
+          },
+          "default_option_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Default Option Id"
+          },
+          "deadline_day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Deadline Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "event_id",
+          "character",
+          "dialogue",
+          "options",
+          "default_option_id",
+          "deadline_day"
+        ],
+        "title": "DecisionCard"
+      },
       "DecisionOffer": {
         "properties": {
           "id": {
@@ -1499,6 +1828,63 @@
         ],
         "title": "DecisionOption"
       },
+      "DecisionPreview": {
+        "properties": {
+          "cash_impact_pkr": {
+            "type": "integer",
+            "title": "Cash Impact Pkr"
+          },
+          "horizon_days": {
+            "type": "integer",
+            "const": 7,
+            "title": "Horizon Days",
+            "default": 7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cash_impact_pkr"
+        ],
+        "title": "DecisionPreview"
+      },
+      "DecisionRecord": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "option_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Option Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "auto_default"
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "card_id",
+          "option_id",
+          "day",
+          "source"
+        ],
+        "title": "DecisionRecord"
+      },
       "DecisionRequest": {
         "properties": {
           "day": {
@@ -1561,6 +1947,44 @@
           "action"
         ],
         "title": "DecisionRequest"
+      },
+      "DecisionRequired": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "type": {
+            "type": "string",
+            "const": "decision_required",
+            "title": "Type"
+          },
+          "card": {
+            "$ref": "#/components/schemas/DecisionCard"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "type",
+          "card"
+        ],
+        "title": "DecisionRequired"
       },
       "DecisionSaved": {
         "properties": {
@@ -2133,12 +2557,25 @@
             "minimum": 0.0,
             "title": "Marketing Cost Pkr"
           },
+          "owner_draw_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Owner Draw Pkr",
+            "default": 40000
+          },
           "assumptions": {
             "items": {
               "$ref": "#/components/schemas/Assumption"
             },
             "type": "array",
             "title": "Assumptions"
+          },
+          "assumption_items": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionItem"
+            },
+            "type": "array",
+            "title": "Assumption Items"
           },
           "constraints": {
             "items": {
@@ -2323,6 +2760,18 @@
               }
             ],
             "title": "Alternative"
+          },
+          "alternative_option_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternative Option Id"
           }
         },
         "additionalProperties": false,
@@ -2447,6 +2896,66 @@
         ],
         "title": "Report"
       },
+      "ReportProgress": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Day"
+          },
+          "type": {
+            "type": "string",
+            "const": "report_progress",
+            "title": "Type"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "stress",
+              "alternatives",
+              "pdf",
+              "complete",
+              "failed"
+            ],
+            "title": "Stage"
+          },
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "day",
+          "type",
+          "job_id",
+          "stage",
+          "percent"
+        ],
+        "title": "ReportProgress"
+      },
       "ReturnResponse": {
         "properties": {
           "kind": {
@@ -2516,6 +3025,16 @@
             },
             "type": "array",
             "title": "Offers"
+          },
+          "pending_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -2596,6 +3115,16 @@
             },
             "type": "array",
             "title": "Pending Decisions"
+          },
+          "pending_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -2714,12 +3243,25 @@
             "minimum": 0.0,
             "title": "Marketing Cost Pkr"
           },
+          "owner_draw_pkr": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Owner Draw Pkr",
+            "default": 40000
+          },
           "assumptions": {
             "items": {
               "$ref": "#/components/schemas/Assumption"
             },
             "type": "array",
             "title": "Assumptions"
+          },
+          "assumption_items": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionItem"
+            },
+            "type": "array",
+            "title": "Assumption Items"
           },
           "constraints": {
             "items": {
@@ -3149,6 +3691,18 @@
             "type": "string",
             "minLength": 1,
             "title": "Input Summary"
+          },
+          "result_summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Summary"
           }
         },
         "additionalProperties": false,
@@ -3270,6 +3824,96 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Latency Ms"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "ttft_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttft Ms"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "thinking_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Tokens"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "timeout",
+                  "429",
+                  "schema",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
           }
         },
         "additionalProperties": false,
@@ -3286,6 +3930,483 @@
           "latency_ms"
         ],
         "title": "ValidationResult"
+      },
+      "AlternativeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "change_label": {
+            "minLength": 1,
+            "title": "Change Label",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "delta_net_profit": {
+            "title": "Delta Net Profit",
+            "type": "integer"
+          },
+          "delta_profit_chance_bps": {
+            "maximum": 10000,
+            "minimum": -10000,
+            "title": "Delta Profit Chance Bps",
+            "type": "integer"
+          },
+          "delta_min_cash": {
+            "title": "Delta Min Cash",
+            "type": "integer"
+          },
+          "delta_runway_days": {
+            "title": "Delta Runway Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "change_label",
+          "params",
+          "delta_net_profit",
+          "delta_profit_chance_bps",
+          "delta_min_cash",
+          "delta_runway_days"
+        ],
+        "title": "AlternativeResult",
+        "type": "object"
+      },
+      "CardAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "option_id": {
+            "minLength": 1,
+            "title": "Option Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "option_id"
+        ],
+        "title": "CardAnswer",
+        "type": "object"
+      },
+      "CashBin": {
+        "additionalProperties": false,
+        "properties": {
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "count": {
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "high",
+          "count"
+        ],
+        "title": "CashBin",
+        "type": "object"
+      },
+      "DecisionImpact": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_id": {
+            "format": "uuid",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "day": {
+            "maximum": 30,
+            "minimum": 1,
+            "title": "Day",
+            "type": "integer"
+          },
+          "choice_label": {
+            "minLength": 1,
+            "title": "Choice Label",
+            "type": "string"
+          },
+          "alternative": {
+            "$ref": "#/components/schemas/AlternativeResult"
+          }
+        },
+        "required": [
+          "decision_id",
+          "day",
+          "choice_label",
+          "alternative"
+        ],
+        "title": "DecisionImpact",
+        "type": "object"
+      },
+      "ReportJob": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "title": "ReportJob",
+        "type": "object"
+      },
+      "ReportV2": {
+        "additionalProperties": false,
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "initial_capital_pkr": {
+            "minimum": 0,
+            "title": "Initial Capital Pkr",
+            "type": "integer"
+          },
+          "margin_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Bps"
+          },
+          "score_formula": {
+            "minLength": 1,
+            "title": "Score Formula",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "viable",
+              "viable_with_conditions",
+              "risky",
+              "not_viable"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "score_components": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreComponent"
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "title": "Score Components",
+            "type": "array"
+          },
+          "stress": {
+            "$ref": "#/components/schemas/StressResultV2"
+          },
+          "top_improvements": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeResult"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Top Improvements",
+            "type": "array"
+          },
+          "sensitivity": {
+            "items": {
+              "$ref": "#/components/schemas/SensitivityResult"
+            },
+            "title": "Sensitivity",
+            "type": "array"
+          },
+          "best_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionImpact"
+            },
+            "title": "Best Decisions",
+            "type": "array"
+          },
+          "worst_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionImpact"
+            },
+            "title": "Worst Decisions",
+            "type": "array"
+          },
+          "assumptions_used": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionItem"
+            },
+            "title": "Assumptions Used",
+            "type": "array"
+          },
+          "narrative": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "title": "Narrative",
+            "type": "array"
+          },
+          "hosted_url": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hosted Url"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pdf Url"
+          }
+        },
+        "required": [
+          "run",
+          "initial_capital_pkr",
+          "margin_bps",
+          "score_formula",
+          "verdict",
+          "score",
+          "score_components",
+          "stress",
+          "top_improvements",
+          "sensitivity",
+          "best_decisions",
+          "worst_decisions",
+          "assumptions_used",
+          "narrative"
+        ],
+        "title": "ReportV2",
+        "type": "object"
+      },
+      "ScoreComponent": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "weight_bps": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Weight Bps",
+            "type": "integer"
+          },
+          "value": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Value",
+            "type": "number"
+          },
+          "detail": {
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "weight_bps",
+          "value",
+          "detail"
+        ],
+        "title": "ScoreComponent",
+        "type": "object"
+      },
+      "SensitivityResult": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "delta_net_profit_low": {
+            "title": "Delta Net Profit Low",
+            "type": "integer"
+          },
+          "delta_net_profit_high": {
+            "title": "Delta Net Profit High",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "delta_net_profit_low",
+          "delta_net_profit_high"
+        ],
+        "title": "SensitivityResult",
+        "type": "object"
+      },
+      "StressResultV2": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "const": 200,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "profit_chance_bps": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Profit Chance Bps",
+            "type": "integer"
+          },
+          "ruin_chance_bps": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Ruin Chance Bps",
+            "type": "integer"
+          },
+          "cash_p10": {
+            "title": "Cash P10",
+            "type": "integer"
+          },
+          "cash_p50": {
+            "title": "Cash P50",
+            "type": "integer"
+          },
+          "cash_p90": {
+            "title": "Cash P90",
+            "type": "integer"
+          },
+          "runway_p10": {
+            "minimum": 0,
+            "title": "Runway P10",
+            "type": "integer"
+          },
+          "runway_p50": {
+            "minimum": 0,
+            "title": "Runway P50",
+            "type": "integer"
+          },
+          "payback_day_p50": {
+            "anyOf": [
+              {
+                "maximum": 30,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payback Day P50"
+          },
+          "histogram": {
+            "items": {
+              "$ref": "#/components/schemas/CashBin"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "title": "Histogram",
+            "type": "array"
+          },
+          "varied_factors": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Varied Factors",
+            "type": "array"
+          },
+          "label": {
+            "const": "Simulated, not a prediction.",
+            "default": "Simulated, not a prediction.",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runs",
+          "profit_chance_bps",
+          "ruin_chance_bps",
+          "cash_p10",
+          "cash_p50",
+          "cash_p90",
+          "runway_p10",
+          "runway_p50",
+          "payback_day_p50",
+          "histogram",
+          "varied_factors"
+        ],
+        "title": "StressResultV2",
+        "type": "object"
       }
     }
   }
