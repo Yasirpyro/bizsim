@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Choices */
+        get: operations["run_choices_runs__id__choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/decisions": {
         parameters: {
             query?: never;
@@ -439,6 +456,25 @@ export interface components {
             kind: "day";
             /** Day */
             day: number;
+        };
+        /** DecisionOffer */
+        DecisionOffer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Options */
+            options: components["schemas"]["DecisionOption"][];
+        };
+        /** DecisionOption */
+        DecisionOption: {
+            /** Label */
+            label: string;
+            /** Action */
+            action: components["schemas"]["StockPurchase"] | components["schemas"]["PriceUpdate"] | components["schemas"]["Marketing"] | components["schemas"]["Delivery"] | components["schemas"]["ReturnResponse"] | components["schemas"]["TermsUpdate"] | components["schemas"]["AllocateCapacity"] | components["schemas"]["ClientWork"] | components["schemas"]["EventResponse"];
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -794,6 +830,17 @@ export interface components {
              * @enum {string}
              */
             response: "refund" | "replace" | "retry_delivery";
+        };
+        /** RunChoices */
+        RunChoices: {
+            /** Day */
+            day: number;
+            /** Supplier Id */
+            supplier_id?: string | null;
+            /** Rider Id */
+            rider_id?: string | null;
+            /** Offers */
+            offers: components["schemas"]["DecisionOffer"][];
         };
         /** RunRequest */
         RunRequest: {
@@ -1338,6 +1385,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    run_choices_runs__id__choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunChoices"];
                 };
             };
             /** @description Validation Error */

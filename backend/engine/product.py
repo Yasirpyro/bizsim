@@ -2,30 +2,37 @@ from dataclasses import dataclass, replace
 from random import Random
 from uuid import UUID, uuid5
 
+from backend.engine.errors import RuleViolation as RuleViolation
+from backend.engine.opportunities import pause_ads, scenario_id
 from backend.scenarios.config import ProductScenario
 from backend.schemas.models import (
     Action,
     Delivery,
+    EventResponse,
     Finance,
     LedgerLine,
     Marketing,
     PriceUpdate,
     ProductBlueprint,
     ProductPosition,
+    ReturnResponse,
     StockPurchase,
 )
 
 BPS = 10_000
 
 
-class RuleViolation(ValueError):
-    pass
-
-
 @dataclass(frozen=True)
 class Settlement:
     due_day: int
     amount_pkr: int
+
+
+@dataclass(frozen=True)
+class ReturnCase:
+    product_id: str
+    price_pkr: int
+    cod: bool
 
 
 @dataclass(frozen=True)
@@ -37,6 +44,8 @@ class Snapshot:
     cod_share_bps: int
     receivables: tuple[Settlement, ...] = ()
     payables: tuple[Settlement, ...] = ()
+    return_case: ReturnCase | None = None
+    return_cases_enabled: bool = False
 
 
 def start(blueprint: ProductBlueprint, scenario: ProductScenario) -> Snapshot:
@@ -70,6 +79,7 @@ def start(blueprint: ProductBlueprint, scenario: ProductScenario) -> Snapshot:
         prices={sku: offer.price_pkr for sku, offer in products.items()},
         marketing={"paid_ads": blueprint.marketing_cost_pkr},
         cod_share_bps=scenario.cod_share_bps,
+        return_cases_enabled=True,
     )
 
 
@@ -179,16 +189,41 @@ def advance(
         cod_share_bps=previous.cod_share_bps,
         payables=payables,
     )
+    returned = previous.return_case
+    pause = False
+    responded = False
     for action in actions:
-        operations.apply(action, ledger, scenario)
-    marketing = min(sum(operations.marketing.values()), max(0, ledger.cash))
+        if isinstance(action, ReturnResponse):
+            if returned is None or action.event_id != scenario_id(
+                "product", "return", previous.day
+            ):
+                raise RuleViolation("Select the outstanding returned order.")
+            resolve_return(action, returned, operations, blueprint, scenario, ledger, receivables)
+            returned = None
+        elif isinstance(action, EventResponse):
+            if responded:
+                raise RuleViolation("This market event already has a response.")
+            pause = pause_ads(
+                action, "product", day, any(event.day == day for event in scenario.events)
+            )
+            responded = True
+            ledger.record(
+                "Paused advertising for market event"
+                if pause
+                else "Kept advertising during market event"
+            )
+        else:
+            operations.apply(action, ledger, scenario)
+    marketing = 0 if pause else min(sum(operations.marketing.values()), max(0, ledger.cash))
     if marketing:
         ledger.record("Marketing spend", cash=-marketing, opex=marketing)
     for expense, cost in blueprint.operating_costs_pkr.items():
         if cost:
             ledger.record(f"Operating cost: {expense}", cash=-cost, opex=cost)
     random = Random((seed << 8) | day)
-    sell(operations, blueprint, scenario, ledger, random, marketing, receivables, demand_bps)
+    return_case = sell(
+        operations, blueprint, scenario, ledger, random, marketing, receivables, demand_bps
+    )
     revenue = previous.position.revenue_pkr + sum(line.revenue_change_pkr for line in ledger.lines)
     cogs = previous.position.cogs_pkr + sum(line.cogs_change_pkr for line in ledger.lines)
     opex = previous.position.opex_pkr + sum(line.opex_change_pkr for line in ledger.lines)
@@ -213,6 +248,7 @@ def advance(
         cod_share_bps=operations.cod_share_bps,
         receivables=tuple(receivables),
         payables=tuple(payables),
+        return_case=return_case if previous.return_cases_enabled else None,
     ), ledger.lines
 
 
@@ -225,7 +261,7 @@ def sell(
     marketing: int,
     receivables: list[Settlement],
     demand_bps: int,
-) -> None:
+) -> ReturnCase | None:
     demand = demand_bps
     delay = scenario.courier_delay_days
     for event in scenario.events:
@@ -238,7 +274,7 @@ def sell(
     noise = BPS + random.randint(-scenario.demand_noise_bps, scenario.demand_noise_bps)
     eligible = sorted(sku for sku, stock in operations.stock.items() if stock)
     if not eligible:
-        return
+        return None
     base_prices = {offer.id: offer.price_pkr for offer in blueprint.products}
     total_price = sum(operations.prices[sku] for sku in eligible)
     base_price = sum(base_prices[sku] for sku in eligible)
@@ -246,6 +282,7 @@ def sell(
     attempted = traffic * scenario.conversion_bps * demand * noise * price_effect // BPS**4
     dispatches = min(attempted, sum(operations.stock.values()))
     prepaid_revenue = cod_revenue = cogs = returned = 0
+    return_case = None
     available = operations.stock.copy()
     for _ in range(dispatches):
         sku = random.choice([item for item in eligible if available[item]])
@@ -254,6 +291,8 @@ def sell(
         return_chance = scenario.cod_return_bps if cod else scenario.prepaid_return_bps
         if random.randrange(BPS) < return_chance:
             returned += 1
+            if return_case is None:
+                return_case = ReturnCase(sku, operations.prices[sku], cod)
             continue
         operations.stock[sku] -= 1
         cogs += operations.costs[sku]
@@ -277,3 +316,32 @@ def sell(
         ledger.record("Cash on delivery pending courier remittance")
     if returned:
         ledger.record("Returned orders put back in stock")
+    return return_case
+
+
+def resolve_return(
+    action: ReturnResponse,
+    returned: ReturnCase,
+    operations: Operations,
+    blueprint: ProductBlueprint,
+    scenario: ProductScenario,
+    ledger: DayLedger,
+    receivables: list[Settlement],
+) -> None:
+    if action.response == "refund":
+        ledger.record("Return closed and payment released")
+        return
+    sku = returned.product_id
+    fee = blueprint.delivery_cost_pkr
+    if operations.stock[sku] < 1:
+        raise RuleViolation("Buy stock before sending this order again.")
+    if fee > max(0, ledger.cash):
+        raise RuleViolation("Available cash does not cover the new courier fee.")
+    operations.stock[sku] -= 1
+    title = "Replacement delivered" if action.response == "replace" else "Delivery retry completed"
+    cash = 0 if returned.cod else returned.price_pkr
+    ledger.record(
+        title, cash=cash - fee, revenue=returned.price_pkr, cogs=operations.costs[sku], opex=fee
+    )
+    if returned.cod and returned.price_pkr:
+        receivables.append(Settlement(ledger.day + scenario.courier_delay_days, returned.price_pkr))

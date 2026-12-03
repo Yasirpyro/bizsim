@@ -2,6 +2,8 @@
 
 import { ArrowRight, GitBranch, Printer } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import type { Blueprint } from "./blueprint-editor";
+import { DecisionFields, type Action, decisionLabels } from "./decision-editor";
 import { type Api, get, pkr, post } from "./simulation-api";
 import { useLanguage } from "./language";
 import "./run-review.css";
@@ -29,18 +31,20 @@ function signed(value: number, monetary = true) {
   return `${value < 0 ? "−" : value > 0 ? "+" : ""}${monetary ? pkr(Math.abs(value)) : Math.abs(value)}`;
 }
 
-export default function RunReview({ run, decisions, business }: {
-  run: Api["RunState"]; decisions: Api["DecisionSaved"][]; business?: string;
+export default function RunReview({ run, decisions, blueprint }: {
+  run: Api["RunState"]; decisions: Api["DecisionSaved"][]; blueprint: Blueprint;
 }) {
   const { tr } = useLanguage();
   const [decisionId, selectDecision] = useState("");
   const [budget, setBudget] = useState("");
+  const [edit, setEdit] = useState<{ id: string; action: Action }>();
   const [comparison, setComparison] = useState<Api["CompareResult"]>();
   const [report, setReport] = useState<Api["Report"]>();
   const [working, setWorking] = useState<"replay" | "report">();
   const [error, setError] = useState("");
   const selection = decisions.find((decision) => decision.id === decisionId) ?? decisions.at(-1);
   const baseline = selection?.action.kind === "set_marketing" ? selection.action : undefined;
+  const editAction = edit?.id === selection?.id ? edit?.action : undefined;
 
   async function replay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,7 +53,7 @@ export default function RunReview({ run, decisions, business }: {
     setError("");
     setComparison(undefined);
     try {
-      const alternative = baseline && budget.trim() !== "" ? { ...baseline, spend_pkr: Number(budget) } : null;
+      const alternative = baseline && budget.trim() !== "" ? { ...baseline, spend_pkr: Number(budget) } : editAction ?? null;
       const branch = await post<Api["ReplayResult"]>(`/runs/${run.id}/replay`, {
         decision_id: selection.id, alternative,
       } satisfies Api["ReplayRequest"]);
@@ -82,17 +86,25 @@ export default function RunReview({ run, decisions, business }: {
       </div>
       {selection ? <form className="replay-controls" onSubmit={replay}>
         <label>{tr("Past decision")}
-          <select value={selection.id} onChange={(event) => { selectDecision(event.target.value); setBudget(""); }}>
+          <select value={selection.id} onChange={(event) => { selectDecision(event.target.value); setBudget(""); setEdit(undefined); }}>
             {decisions.map((decision) => <option key={decision.id} value={decision.id}>
-              Day {decision.day} · {decision.action.kind === "set_marketing"
-                ? pkr(decision.action.spend_pkr) + " marketing" : decision.action.kind.replaceAll("_", " ")}
+              {tr("Day {day}", { day: decision.day })} · {decision.action.kind === "set_marketing"
+                ? pkr(decision.action.spend_pkr) + " " + tr("Advertising") : tr(decisionLabels[decision.action.kind])}
             </option>)}
           </select>
         </label>
         {baseline && <label>{tr("Alternative budget (PKR)")}
           <input type="number" min="0" step="1" value={budget} onChange={(event) => setBudget(event.target.value)}
-            placeholder="Leave blank to repeat" />
+            placeholder={tr("Leave blank to repeat")} />
         </label>}
+        {!baseline && <button type="button" className="quiet-button" aria-expanded={Boolean(editAction)}
+          onClick={() => setEdit(editAction ? undefined : { id: selection.id, action: selection.action })}>
+          {tr(editAction ? "Repeat original choice" : "Edit alternative")}
+        </button>}
+        {editAction && <div className="editor-fields">
+          <DecisionFields action={editAction} blueprint={blueprint} day={selection.day}
+            update={(action) => setEdit({ id: selection.id, action })} />
+        </div>}
         <button type="submit" className="primary" disabled={Boolean(working)}>
           {tr(working === "replay" ? "Replaying…" : "Compare runs")}<ArrowRight size={15} />
         </button>
@@ -101,12 +113,12 @@ export default function RunReview({ run, decisions, business }: {
     </section>
     {run.day === 30 && <section className="panel review-panel" id="run-report" aria-labelledby="report-heading">
       <div className="panel-heading">
-        <div><h2 id="report-heading">{tr("Viability report")}</h2><p>{tr(business ?? "Business simulation")} · {tr("Day {day}", { day: 30 })}</p></div>
+        <div><h2 id="report-heading">{tr("Viability report")}</h2><p>{tr(blueprint.name)} · {tr("Day {day}", { day: 30 })}</p></div>
         {!report ? <button type="button" className="primary" onClick={openReport} disabled={Boolean(working)}>
           {tr(working === "report" ? "Running 200 trials…" : "Run stress test")}<ArrowRight size={15} />
         </button> : <button className="quiet-button" type="button" onClick={() => window.print()}><Printer size={15} /> {tr("Save PDF")}</button>}
       </div>
-      {report ? <ReportContent report={report} /> : <p className="review-empty">Run 200 seeded scenarios to see how often this strategy turns a profit.</p>}
+      {report ? <ReportContent report={report} /> : <p className="review-empty">{tr("Run 200 seeded scenarios to see how often this strategy turns a profit.")}</p>}
     </section>}
     {error && <p className="error-state" role="alert">{error}</p>}
   </div>;
@@ -118,8 +130,8 @@ function Comparison({ result }: { result: Api["CompareResult"] }) {
   const alternative = summary(result.alternative.position);
   return <div className="review-results" aria-live="polite">
     <div className="comparison-heading">
-      <strong>Day {result.original.day} comparison</strong>
-      <span>{signed(result.alternative.position.net_profit_pkr - result.original.position.net_profit_pkr)} net profit change</span>
+      <strong>{tr("Day {day} comparison", { day: result.original.day })}</strong>
+      <span>{tr("{amount} net profit change", { amount: signed(result.alternative.position.net_profit_pkr - result.original.position.net_profit_pkr) })}</span>
     </div>
     <ProfitChart original={result.original.position.net_profit_pkr} alternative={result.alternative.position.net_profit_pkr} />
     <div className="review-table-wrap">

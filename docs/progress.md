@@ -37,3 +37,12 @@ The source files use their existing workspace names. The event brief is `docs/Bu
 - Kept the local Gemini key in the ignored environment file. Keep the example file empty.
 - Verified run recovery across two Firestore clients in the Firebase emulator. Verified a live Gemini checkpoint for both agents, including the world-state and ledger tools.
 - The hosted release still needs a selected Firebase project, authorized cloud accounts, and credit proof.
+
+## Local release candidate
+
+- Added **Try your idea** with product and service templates, clarification, an editable blueprint, and a validated day-zero run.
+- Added the product and service decision controls, including returns, client enquiries, overdue payments, revisions, and current market responses. Replay can edit the recorded action.
+- Localized ledger entries and agent and report summaries in Urdu. Preserved anonymous run recovery and the Lite view.
+- Verified both 30-day demos against the Firebase emulator, desktop and mobile replay, and the printed viability report. The browser accessibility audit reported no automated violations in the ten tested states. The workspace fits widths down to 320px.
+- Verified live Gemini tool calls and the scripted fallback. The World Agent timed out on one service checkpoint, and the simulation continued with the fallback.
+- Hosting, hosted smoke testing, credits proof, and submission are release tasks. Record the demo after the hosted build has been tested.

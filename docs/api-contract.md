@@ -24,6 +24,7 @@ npm run check:types
 | `PATCH /blueprints/{id}` | Replace the editable blueprint document. Keep its ID and validate the complete document. |
 | `POST /runs` | Create the day-zero snapshot. Return the seed and starting position. |
 | `GET /runs/{id}/session` | Restore the blueprint, completed snapshots, ledger, and pending decisions for a browser reload. |
+| `GET /runs/{id}/choices` | Return the next day, eligible supplier and rider, and available responses to scenario events. |
 | `POST /runs/{id}/decisions` | Save one action for the next day to simulate. |
 | `POST /runs/{id}/advance` | Require the expected current day. Return a conflict for a stale request. Return the committed snapshot, decisions, and ledger. |
 | `POST /runs/{id}/replay` | Branch from the selected decision. An omitted alternative keeps the existing action. |

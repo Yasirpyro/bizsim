@@ -246,6 +246,24 @@ class RunSession(Contract):
     pending_decisions: list[DecisionSaved]
 
 
+class DecisionOption(Contract):
+    label: Text
+    action: Action
+
+
+class DecisionOffer(Contract):
+    id: UUID
+    title: Text
+    options: list[DecisionOption]
+
+
+class RunChoices(Contract):
+    day: Day
+    supplier_id: Text | None = None
+    rider_id: Text | None = None
+    offers: list[DecisionOffer]
+
+
 class ReplayRequest(Contract):
     decision_id: UUID
     alternative: Action | None = None

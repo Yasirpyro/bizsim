@@ -15,3 +15,4 @@
 - Self-host Noto Sans Arabic for Urdu controls. Use browser printing to export the report with the same content as its on-screen view.
 - Use the Google Cloud Firestore server client with Application Default Credentials. Use Firestore transactions for run leases and ordered events.
 - Load local secrets through Uvicorn's environment-file option. Use the Next.js server proxy to authenticate backend requests and preserve the event stream.
+- Add `GET /runs/{id}/choices` to advertise next-day opportunities from the authoritative run state. Decisions and replays use stable scenario event identifiers so those choices can be validated against a saved run.

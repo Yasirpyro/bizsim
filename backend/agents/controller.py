@@ -22,6 +22,7 @@ from backend.schemas.stream import (
 PROMPTS = Path(__file__).with_name("prompts")
 DEMAND = {"steady": 10_000, "increased": 11_500, "decreased": 8_500}
 CHECKPOINTS = {1, 5, 10, 15, 20, 25, 30}
+CALL_TIMEOUT_SECONDS = 12
 
 
 class EventPublisher(Protocol):
@@ -79,7 +80,10 @@ class AgentCall:
                 ),
             )
             try:
-                async with asyncio.timeout(8), genai.Client(api_key=key).aio as client:
+                async with (
+                    asyncio.timeout(CALL_TIMEOUT_SECONDS),
+                    genai.Client(api_key=key).aio as client,
+                ):
                     initial = "Read the provided simulation tool."
                     if attempt == 2:
                         initial += " Verify the answer against the returned data and output schema."
@@ -130,8 +134,13 @@ class AgentCall:
                     )
                     proposal = schema.model_validate_json(result.text or "")
                     validate(proposal)
-            except Exception:
+            except Exception as error:
                 latency = int((clock() - started) * 1000)
+                detail = (
+                    "Gemini did not respond before the deadline."
+                    if isinstance(error, TimeoutError)
+                    else "The Gemini request or result did not pass."
+                )
                 self.runs.emit(
                     self.state.id,
                     lambda index: ValidationResult.model_validate(
@@ -140,7 +149,7 @@ class AgentCall:
                             "id": index,
                             "type": "validation_result",
                             "passed": False,
-                            "detail": "The Gemini request or result did not pass.",
+                            "detail": detail,
                             "latency_ms": latency,
                         }
                     ),

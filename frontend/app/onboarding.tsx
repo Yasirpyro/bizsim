@@ -3,9 +3,11 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, Box, Clock3, Store } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { components } from "../../shared/api";
 import { Brand } from "./brand";
+import BlueprintEditor from "./blueprint-editor";
 import { LanguageToggle, useLanguage } from "./language";
 import "./onboarding.css";
 
@@ -14,6 +16,7 @@ type Blueprint = Api["ProductBlueprint"] | Api["ServiceBlueprint"];
 
 export default function Onboarding() {
   const { tr, locale } = useLanguage();
+  const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [idea, setIdea] = useState("");
   const [blueprint, setBlueprint] = useState<Blueprint>();
@@ -79,14 +82,14 @@ export default function Onboarding() {
       <div className="onboard-shade" />
       <header className="onboard-nav">
         <Link className="onboard-logo" href="/" aria-label="BizSim home"><Brand /></Link>
-        <nav aria-label="Onboarding"><a href="#idea">{tr("Start with an idea")}</a><LanguageToggle /><Link href="/workspace">{tr("Try the demo")} <ArrowUpRight size={15} /></Link></nav>
+        <nav aria-label="Onboarding"><a href="#idea">{tr("Try your idea")}</a><LanguageToggle /><Link href="/workspace">{tr("Try the demo")} <ArrowUpRight size={15} /></Link></nav>
       </header>
       <div className="onboard-content">
         <div className="onboard-headline">
           <h1 id="onboard-title" data-arrive>{tr("Build it")}<br /><em>{tr("before you")}</em><br />{tr("bet on it.")}</h1>
           <p data-arrive>{tr("Run your business idea through 30 simulated days. See what happens to your cash, stock, and sales before you invest.")}</p>
           <div className="onboard-actions" data-arrive>
-            <a className="onboard-primary" href="#idea">{tr("Start with an idea")} <ArrowDown size={16} /></a>
+            <a className="onboard-primary" href="#idea">{tr("Try your idea")} <ArrowDown size={16} /></a>
             <Link className="onboard-secondary" href="/workspace">{tr("Try the demo")} <ArrowUpRight size={15} /></Link>
           </div>
         </div>
@@ -118,17 +121,13 @@ export default function Onboarding() {
           {tr(busy ? "Checking…" : Object.keys(questions).length ? "Build my blueprint" : "Check my idea")}<ArrowRight size={16} />
         </button>
         {question && <p role="status">{question}</p>}
-        {blueprint && <section className="onboard-blueprint" aria-label="Starting blueprint">
-          <strong>{blueprint.name}</strong><p>{blueprint.description}</p>
-          <span>Starting capital: PKR {new Intl.NumberFormat("en-PK").format(blueprint.starting_capital_pkr)} · Simulated assumption</span>
-          <Link href="/workspace?source=idea" className="onboard-secondary" onClick={() => {
-            sessionStorage.removeItem("bizsim-run:idea");
-            sessionStorage.setItem("bizsim-blueprint", JSON.stringify(blueprint));
-          }}>
-            {tr("Start simulation")} <ArrowUpRight size={15} />
-          </Link>
-        </section>}
       </form>
+      {blueprint && <BlueprintEditor initial={blueprint} onStart={(saved) => {
+        sessionStorage.removeItem("bizsim-run:idea");
+        sessionStorage.setItem("bizsim-blueprint", JSON.stringify(saved.blueprint));
+        sessionStorage.setItem("bizsim-blueprint-id", saved.id);
+        router.push("/workspace?source=idea");
+      }} />}
     </section>
   </main>;
 }

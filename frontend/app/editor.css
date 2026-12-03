@@ -1,0 +1,16 @@
+.blueprint-editor { grid-column: 1 / -1; }
+.blueprint-editor .panel-heading h2 { font-family: var(--display-accent); font-style: italic; font-size: 34px; font-weight: 400; }
+[dir="rtl"] .blueprint-editor .panel-heading h2 { font-family: inherit; font-style: normal; }
+.editor-form, .editor-fields { display: grid; gap: 12px; }
+.editor-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); align-items: start; }
+.editor-form fieldset, .decision-editor fieldset { min-width: 0; margin: 0; padding: 10px 0 3px; border: 0; border-top: 1px solid var(--line); }
+.editor-form legend, .decision-editor legend { font-weight: 700; padding-inline-end: 8px; }
+.editor-form label, .decision-editor label, .editor-fields label { display: grid; gap: 4px; font-size: 12px; font-weight: 650; }
+.editor-form small { color: var(--muted); font-size: 11px; }
+.editor-form :is(input,select), .decision-editor :is(input,select), .editor-fields :is(input,select) { min-width: 0; width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--canvas); color: var(--ink); font: inherit; }
+.editor-form > button { justify-self: start; }
+.decision-editor { display: grid; gap: 10px; padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--line); }
+.decision-editor > label { max-width: 320px; }
+.decision-editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.decision-list { color: var(--muted); padding-inline-start: 20px; }
+.decision-list li + li { margin-top: 3px; }

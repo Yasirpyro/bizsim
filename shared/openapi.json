@@ -375,6 +375,56 @@
         }
       }
     },
+    "/runs/{id}/choices": {
+      "get": {
+        "summary": "Run Choices",
+        "operationId": "run_choices_runs__id__choices_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunChoices"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{id}/decisions": {
       "post": {
         "summary": "Record Decision",
@@ -1358,6 +1408,97 @@
         ],
         "title": "DayCitation"
       },
+      "DecisionOffer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionOption"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "options"
+        ],
+        "title": "DecisionOffer"
+      },
+      "DecisionOption": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "action": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StockPurchase"
+              },
+              {
+                "$ref": "#/components/schemas/PriceUpdate"
+              },
+              {
+                "$ref": "#/components/schemas/Marketing"
+              },
+              {
+                "$ref": "#/components/schemas/Delivery"
+              },
+              {
+                "$ref": "#/components/schemas/ReturnResponse"
+              },
+              {
+                "$ref": "#/components/schemas/TermsUpdate"
+              },
+              {
+                "$ref": "#/components/schemas/AllocateCapacity"
+              },
+              {
+                "$ref": "#/components/schemas/ClientWork"
+              },
+              {
+                "$ref": "#/components/schemas/EventResponse"
+              }
+            ],
+            "title": "Action",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "allocate_capacity": "#/components/schemas/AllocateCapacity",
+                "buy_stock": "#/components/schemas/StockPurchase",
+                "client_work": "#/components/schemas/ClientWork",
+                "handle_return": "#/components/schemas/ReturnResponse",
+                "respond_to_event": "#/components/schemas/EventResponse",
+                "set_delivery": "#/components/schemas/Delivery",
+                "set_marketing": "#/components/schemas/Marketing",
+                "set_payment_terms": "#/components/schemas/TermsUpdate",
+                "set_price": "#/components/schemas/PriceUpdate"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "action"
+        ],
+        "title": "DecisionOption"
+      },
       "DecisionRequest": {
         "properties": {
           "day": {
@@ -2336,6 +2477,54 @@
           "response"
         ],
         "title": "ReturnResponse"
+      },
+      "RunChoices": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Day"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "rider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Id"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionOffer"
+            },
+            "type": "array",
+            "title": "Offers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "offers"
+        ],
+        "title": "RunChoices"
       },
       "RunRequest": {
         "properties": {

@@ -28,6 +28,12 @@ async function verifyApi(idea) {
     cash += result.ledger.reduce((sum, line) => sum + line.cash_change_pkr, 0);
     assert.equal(result.run.position.cash_pkr, cash);
   }
+  const assessment = await fetch(`${origin}/api/runs/${run.id}/report`);
+  assert.equal(assessment.status, 200);
+  const report = await assessment.json();
+  assert.equal(report.stress.runs, 200);
+  assert(report.assessment[0].citations.length > 0);
+  assert(report.run.viability_score >= 0 && report.run.viability_score <= 100);
   await post(`/runs/${run.id}/advance`, { expected_day: 30 }, 409);
   const abort = new AbortController();
   const stream = await fetch(`${origin}/api/runs/${run.id}/stream`, {
@@ -56,7 +62,7 @@ async function verifyWorkspace(browser, width, height) {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.goto(origin, { waitUntil: "load" });
   await page.getByRole("heading", { name: /build it/i }).waitFor();
   await page.locator(".onboard-photo").evaluate((image) => image.decode());
   await page.evaluate(() => document.fonts.ready);
@@ -69,9 +75,32 @@ async function verifyWorkspace(browser, width, height) {
     await page.getByLabel("Where will it operate?").fill("Lahore");
     await page.getByLabel("Who will buy from you?").fill("Local shoppers");
     await page.getByRole("button", { name: "Build my blueprint" }).click();
-    await page.getByRole("region", { name: "Starting blueprint" }).getByText("Lahore Shirt Studio").waitFor();
+    const blueprint = page.getByRole("region", { name: "Starting blueprint" });
+    await blueprint.getByText("Lahore Shirt Studio").waitFor();
+    await blueprint.getByLabel("Business name").fill("Lahore Cotton Studio");
+    await blueprint.getByLabel("Starting capital (PKR)").fill("150000");
+    await blueprint.screenshot({ path: `${output}/blueprint-1440.png` });
+    await blueprint.getByRole("button", { name: "Start simulation" }).click();
+    await page.getByRole("heading", { name: "Lahore Cotton Studio" }).waitFor();
+    await page.getByRole("button", { name: "Simulate day 1" }).waitFor();
+    const id = await page.evaluate(() => sessionStorage.getItem("bizsim-run:idea"));
+    const saved = await fetch(`${origin}/api/runs/${id}/session`).then((response) => response.json());
+    assert.equal(saved.blueprint.starting_capital_pkr, 150000);
+    await page.getByRole("button", { name: "Decision", exact: true }).click();
+    await page.getByLabel("Decision type").selectOption({ label: "Order stock" });
+    await page.getByLabel("Units to order").fill("5");
+    await page.getByLabel("Supplier payment").selectOption("credit");
+    await page.getByRole("button", { name: "Save decision" }).click();
+    await page.getByText("Day 1 decision saved · Order stock").waitFor();
+    await page.getByRole("button", { name: "Simulate day 1", exact: true }).click();
+    await page.getByText("Stock purchased on supplier credit").waitFor();
+    await page.goto(origin, { waitUntil: "load" });
+    await page.getByRole("heading", { name: /build it/i }).waitFor();
   }
-  await page.locator(".onboard-actions").getByRole("link", { name: "Try the demo" }).click();
+  await Promise.all([
+    page.waitForURL("**/workspace"),
+    page.locator(".onboard-actions").getByRole("link", { name: "Try the demo" }).click(),
+  ]);
   await page.getByRole("heading", { name: "Karachi Clothing Studio" }).waitFor();
   await page.getByRole("button", { name: "Run live" }).click();
   await page.getByText("Day 1 · Recorded transactions").waitFor();
@@ -143,6 +172,9 @@ async function verifyWorkspace(browser, width, height) {
     await page.getByRole("button", { name: "Switch to Urdu" }).click();
     await page.getByRole("heading", { name: "کاروباری امکانات کی رپورٹ" }).waitFor();
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    await page.getByText(/ماڈل کے مفروضوں کے تحت کاروبار/).waitFor();
+    await page.getByRole("button", { name: "ایجنٹ لاگ" }).click();
+    await page.getByText(/حساب میں یہ اندراج ہوا/).first().waitFor();
     await page.getByRole("button", { name: "Switch to English" }).click();
   }
   assert.deepEqual(errors, []);
@@ -150,8 +182,61 @@ async function verifyWorkspace(browser, width, height) {
   console.log(`Verified workspace controls and captured ${width}px.`);
 }
 
+async function verifyServiceDecisions(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await page.goto(`${origin}/workspace?demo=service`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Simulate day 1", exact: true }).waitFor();
+  const decisions = page.getByRole("button", { name: "Decision", exact: true });
+  await decisions.focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Decision type").selectOption({ label: "Payment terms" });
+  await page.getByLabel("Payment terms", { exact: true }).selectOption("advance");
+  await page.getByRole("button", { name: "Save decision" }).click();
+  await page.getByText("Day 1 decision saved · Payment terms").waitFor();
+  await decisions.click();
+  await page.getByLabel("Decision type").selectOption({ label: "Client enquiry: Small brand kit" });
+  await page.getByLabel("Client response").selectOption("negotiate");
+  await page.getByLabel("Delivery day").fill("2");
+  await page.locator(".decision-editor").screenshot({ path: `${output}/service-decision-390.png` });
+  await page.getByRole("button", { name: "Save decision" }).click();
+  await page.getByText("Day 1 decision saved · Client enquiry").waitFor();
+  await page.getByRole("button", { name: "Simulate day 1", exact: true }).click();
+  await page.getByText("Negotiated client scope and deadline").waitFor();
+  await page.getByRole("button", { name: "Simulate day 2", exact: true }).click();
+  await page.getByText("Booked client work delivered").waitFor();
+  await page.getByRole("button", { name: "Compare runs" }).click();
+  await page.getByText("Day 2 comparison").waitFor();
+  for (const value of await page.getByRole("table").locator("tbody tr > td:last-child").allTextContents()) {
+    assert.match(value, /^(PKR )?0$/);
+  }
+  await page.getByRole("button", { name: "Edit alternative" }).click();
+  await page.getByLabel("Client response").selectOption("decline");
+  await page.getByRole("button", { name: "Compare runs" }).click();
+  await page.getByText("Day 2 comparison").waitFor();
+  const changes = await page.getByRole("table").locator("tbody tr > td:last-child").allTextContents();
+  assert(changes.some((value) => !/^(PKR )?0$/.test(value)));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.close();
+  console.log("Verified keyboard decision entry, negotiated service work and alternate replay.");
+}
+
 await verifyApi("Karachi Instagram clothing brand");
 await verifyApi("Freelance design studio");
+const answers = { name: "My studio", customers: "Local customers", location: "Lahore" };
+for (const [idea, model, offer] of [
+  ["I want to sell skincare in Lahore", "product", "Skincare product"],
+  ["لاہور میں بچوں کو ٹیوشن دوں گا", "service", "Tutoring session"],
+  ["Online consulting agency", "service", "Consulting session"],
+]) {
+  const result = await post("/ideas/clarify", { idea, answers });
+  assert.equal(result.status, "ready");
+  assert.equal(result.blueprint.model, model);
+  const offers = model === "product" ? result.blueprint.products : result.blueprint.services;
+  assert.equal(offers[0].name, offer);
+}
+const unsupported = await post("/ideas/analyze", { idea: "An online store for cakes" });
+assert.equal(unsupported.status, "unsupported");
+console.log("Verified editable idea templates in English and Urdu and rejection of an unsupported food business.");
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   ...(process.env.BIZSIM_BROWSER_PATH ? { executablePath: process.env.BIZSIM_BROWSER_PATH }
@@ -161,6 +246,7 @@ const browser = await chromium.launch({
 try {
   await verifyWorkspace(browser, 1440, 1000);
   await verifyWorkspace(browser, 390, 844);
+  await verifyServiceDecisions(browser);
 } finally {
   await browser.close();
 }

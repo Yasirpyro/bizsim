@@ -11,6 +11,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from backend.agents.controller import CHECKPOINTS, coach, world
 from backend.app import assessment
+from backend.app.choices import choices
 from backend.app.firestore_runs import FirestoreRuns
 from backend.app.ideas import analyze
 from backend.app.product_runs import SimulationRuns, StaleDay, UnknownResource
@@ -31,6 +32,7 @@ from backend.schemas.models import (
     ReplayRequest,
     ReplayResult,
     Report,
+    RunChoices,
     RunRequest,
     RunSession,
     RunState,
@@ -140,6 +142,11 @@ def create_run(body: RunRequest) -> RunState:
 @app.get("/runs/{id}/session")
 def restore_run(id: UUID) -> RunSession:
     return product_runs.restore(id)
+
+
+@app.get("/runs/{id}/choices")
+def run_choices(id: UUID) -> RunChoices:
+    return choices(product_runs.capture(id))
 
 
 @app.post("/runs/{id}/decisions", status_code=201)

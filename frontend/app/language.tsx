@@ -1,5 +1,7 @@
 "use client";
 
+import { translateSimulation } from "./simulation-urdu";
+
 import { useEffect, useSyncExternalStore } from "react";
 
 type Locale = "en" | "ur";
@@ -9,7 +11,7 @@ const copy: Record<string, string> = {
   "before you": "اس سے پہلے",
   "bet on it.": "کہ سرمایہ لگائیں۔",
   "Run your business idea through 30 simulated days. See what happens to your cash, stock, and sales before you invest.": "اپنے کاروباری خیال کو تیس فرضی دنوں تک آزمائیں۔ سرمایہ لگانے سے پہلے نقدی، اسٹاک اور فروخت کا جائزہ لیں۔",
-  "Start with an idea": "اپنے خیال سے شروع کریں",
+  "Try your idea": "اپنا خیال آزمائیں",
   "Try the demo": "ڈیمو آزمائیں",
   "Demo business": "نمونہ کاروبار",
   "Product business": "مصنوعات کا کاروبار",
@@ -86,7 +88,7 @@ function subscribe(callback: () => void) {
 export function useLanguage() {
   const locale = useSyncExternalStore(subscribe, readLocale, () => "en" as Locale);
   const tr = (key: string, values: Record<string, string | number> = {}) =>
-    (locale === "ur" ? copy[key] ?? key : key).replace(/\{(\w+)\}/g, (token, name: string) =>
+    (locale === "ur" ? copy[key] ?? translateSimulation(key) : key).replace(/\{(\w+)\}/g, (token, name: string) =>
       name in values ? String(values[name]) : token);
   return { tr, locale };
 }
@@ -97,7 +99,7 @@ export function LanguageToggle() {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ur" ? "rtl" : "ltr";
   }, [locale]);
-  return <button className="quiet-button language-toggle" type="button" aria-label={locale === "ur" ? "Switch to English" : "Switch to Urdu"}
+  return <button className="quiet-button language-toggle" type="button" aria-label={locale === "ur" ? "EN — Switch to English" : "اردو — Switch to Urdu"}
     onClick={() => {
       window.localStorage.setItem("bizsim-locale", locale === "ur" ? "en" : "ur");
       window.dispatchEvent(new Event(languageEvent));
