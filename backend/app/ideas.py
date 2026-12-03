@@ -22,6 +22,11 @@ PRODUCT_IDEAS = (
     (r"online (?:shop|store)|e-commerce|ecommerce|آن لائن دکان", "Stocked product"),
 )
 SERVICE_IDEAS = (
+    (
+        r"(?:workflow|process|business) automation|automation (?:consulting|services?)|"
+        r"automat(?:e|es|ing)\s+(?:(?:business|client|manual)\s+)?(?:workflows?|processes|tasks)",
+        "Workflow automation project",
+    ),
     (r"design(?:er|ing)?|branding|ڈیزائن", None),
     (r"tutor(?:ing|s)?|tuition|ٹیوشن|parhana", "Tutoring session"),
     (r"consult(?:ing|ancy|ant)?|مشاورت|mashwara", "Consulting session"),

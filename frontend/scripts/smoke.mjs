@@ -227,6 +227,11 @@ for (const [idea, model, offer] of [
   ["I want to sell skincare in Lahore", "product", "Skincare product"],
   ["لاہور میں بچوں کو ٹیوشن دوں گا", "service", "Tutoring session"],
   ["Online consulting agency", "service", "Consulting session"],
+  [
+    "I want to start a startup that assists the healthcare businesses reduce manual work by automating workflows",
+    "service",
+    "Workflow automation project",
+  ],
 ]) {
   const result = await post("/ideas/clarify", { idea, answers });
   assert.equal(result.status, "ready");
