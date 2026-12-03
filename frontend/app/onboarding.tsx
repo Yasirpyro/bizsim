@@ -121,7 +121,10 @@ export default function Onboarding() {
         {blueprint && <section className="onboard-blueprint" aria-label="Starting blueprint">
           <strong>{blueprint.name}</strong><p>{blueprint.description}</p>
           <span>Starting capital: PKR {new Intl.NumberFormat("en-PK").format(blueprint.starting_capital_pkr)} · Simulated assumption</span>
-          <Link href="/workspace?source=idea" className="onboard-secondary" onClick={() => sessionStorage.setItem("bizsim-blueprint", JSON.stringify(blueprint))}>
+          <Link href="/workspace?source=idea" className="onboard-secondary" onClick={() => {
+            sessionStorage.removeItem("bizsim-run:idea");
+            sessionStorage.setItem("bizsim-blueprint", JSON.stringify(blueprint));
+          }}>
             {tr("Start simulation")} <ArrowUpRight size={15} />
           </Link>
         </section>}

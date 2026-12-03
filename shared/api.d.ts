@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Restore Run */
+        get: operations["restore_run_runs__id__session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/decisions": {
         parameters: {
             query?: never;
@@ -794,6 +811,15 @@ export interface components {
             /** Seed */
             seed?: number | null;
         };
+        /** RunSession */
+        RunSession: {
+            /** Blueprint */
+            blueprint: components["schemas"]["ProductBlueprint"] | components["schemas"]["ServiceBlueprint"];
+            /** Days */
+            days: components["schemas"]["AdvanceResult"][];
+            /** Pending Decisions */
+            pending_decisions: components["schemas"]["DecisionSaved"][];
+        };
         /** RunState */
         RunState: {
             /**
@@ -1272,6 +1298,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    restore_run_runs__id__session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSession"];
                 };
             };
             /** @description Validation Error */

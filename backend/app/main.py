@@ -1,13 +1,17 @@
 import asyncio
 from collections.abc import AsyncIterator
+from hmac import compare_digest
+from os import getenv
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.middleware.base import RequestResponseEndpoint
 
 from backend.agents.controller import CHECKPOINTS, coach, world
 from backend.app import assessment
+from backend.app.firestore_runs import FirestoreRuns
 from backend.app.ideas import analyze
 from backend.app.product_runs import SimulationRuns, StaleDay, UnknownResource
 from backend.app.replay import compare, replay
@@ -28,6 +32,7 @@ from backend.schemas.models import (
     ReplayResult,
     Report,
     RunRequest,
+    RunSession,
     RunState,
     StressResult,
 )
@@ -47,7 +52,44 @@ class BizSimAPI(FastAPI):
 
 
 app = BizSimAPI(title="BizSim", version="0.1.0", responses={501: {"model": ApiError}})
-product_runs = SimulationRuns()
+
+
+def build_store() -> SimulationRuns:
+    project = getenv("FIREBASE_PROJECT_ID")
+    if project:
+        return FirestoreRuns(project, getenv("FIREBASE_DATABASE_ID", "(default)"))
+    if getenv("K_SERVICE") or getenv("FIRESTORE_EMULATOR_HOST"):
+        raise RuntimeError("Set FIREBASE_PROJECT_ID to start BizSim with Firestore.")
+    return SimulationRuns()
+
+
+product_runs = build_store()
+
+
+@app.get("/healthz", include_in_schema=False)
+def health() -> dict[str, str]:
+    return {"status": "ok", "storage": product_runs.storage_name}
+
+
+@app.get("/readyz", include_in_schema=False)
+def readiness() -> Response:
+    try:
+        product_runs.check_storage()
+    except Exception:
+        return JSONResponse({"status": "storage_unavailable"}, status_code=503)
+    return JSONResponse({"status": "ok", "storage": product_runs.storage_name})
+
+
+@app.middleware("http")
+async def protect_backend(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    token = getenv("BIZSIM_PROXY_TOKEN")
+    if token and request.url.path not in {"/healthz", "/readyz"}:
+        provided = request.headers.get("x-bizsim-proxy-key", "")
+        if not compare_digest(provided.encode(), token.encode()):
+            return JSONResponse(
+                {"code": "unauthorized", "message": "Use the BizSim web app."}, status_code=401
+            )
+    return await call_next(request)
 
 
 @app.exception_handler(UnknownResource)
@@ -95,6 +137,11 @@ def create_run(body: RunRequest) -> RunState:
     return product_runs.create(body)
 
 
+@app.get("/runs/{id}/session")
+def restore_run(id: UUID) -> RunSession:
+    return product_runs.restore(id)
+
+
 @app.post("/runs/{id}/decisions", status_code=201)
 def record_decision(id: UUID, body: DecisionRequest) -> DecisionSaved:
     return product_runs.decide(id, body)
@@ -105,7 +152,7 @@ async def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
     with product_runs.reserve(id, body.expected_day) as (state, ledger):
         checkpoint = state.day + 1 in CHECKPOINTS
         demand = await world(product_runs, state, ledger) if checkpoint else None
-        result = product_runs.advance(id, body.expected_day, demand)
+        result = await asyncio.to_thread(product_runs.advance, id, body.expected_day, demand)
         if checkpoint or result.decisions:
             await coach(product_runs, result.run, result.ledger)
         return result
@@ -142,7 +189,7 @@ class EventStream(StreamingResponse):
 )
 def stream_run(id: UUID, last_event_id: Annotated[int | None, Header(ge=0)] = None) -> EventStream:
     after = last_event_id or 0
-    product_runs.events(id, after)
+    product_runs.ensure_run(id)
 
     async def frames() -> AsyncIterator[str]:
         cursor = after
@@ -150,14 +197,14 @@ def stream_run(id: UUID, last_event_id: Annotated[int | None, Header(ge=0)] = No
         clock = asyncio.get_running_loop().time
         heartbeat = clock()
         while True:
-            for event in product_runs.events(id, cursor):
+            for event in await asyncio.to_thread(product_runs.events, id, cursor):
                 cursor = event.id
                 yield f"id: {event.id}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n"
                 heartbeat = clock()
             if clock() - heartbeat >= 10:
                 yield ": keepalive\n\n"
                 heartbeat = clock()
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(product_runs.stream_poll_seconds)
 
     return EventStream(
         frames(), headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

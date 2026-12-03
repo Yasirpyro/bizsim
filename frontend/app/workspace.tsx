@@ -12,7 +12,7 @@ import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
 import { Brand } from "./brand";
 import { LanguageToggle, readLocale, useLanguage } from "./language";
 import RunReview from "./run-review";
-import { type Api, pkr, post } from "./simulation-api";
+import { type Api, get, pkr, post, RequestError } from "./simulation-api";
 
 type Blueprint = Api["ProductBlueprint"] | Api["ServiceBlueprint"];
 type AgentEvent = Api["AgentCallStarted"] | Api["ToolCalled"] | Api["AgentMessage"] | Api["ValidationResult"] | Api["FallbackUsed"];
@@ -35,9 +35,23 @@ const rooms: { name: RoomName; color: string; description: string }[] = [
   { name: "Mentor Office", color: "lilac", description: "The Coach will use the ledger to explain outcomes." },
 ];
 
-async function openDemo(signal?: AbortSignal) {
+function workspaceSessionKey(parameters: URLSearchParams) {
+  if (parameters.has("source")) return "bizsim-run:idea";
+  return parameters.get("demo") === "service" ? "bizsim-run:service" : "bizsim-run:product";
+}
+
+async function openDemo(signal?: AbortSignal, restart = false): Promise<Api["RunSession"]> {
   const locale = readLocale();
   const parameters = new URLSearchParams(window.location.search);
+  const sessionKey = workspaceSessionKey(parameters);
+  const storedRun = restart ? null : sessionStorage.getItem(sessionKey);
+  if (storedRun) {
+    try {
+      return await get<Api["RunSession"]>(`/runs/${encodeURIComponent(storedRun)}/session`, signal);
+    } catch (error) {
+      if (!(error instanceof RequestError) || error.status !== 404) throw error;
+    }
+  }
   const idea = parameters.get("demo") === "service" ? "Freelance design studio" : "Karachi Instagram clothing brand";
   const savedIdea = parameters.has("source") ? sessionStorage.getItem("bizsim-blueprint") : null;
   let blueprint: Blueprint;
@@ -54,7 +68,8 @@ async function openDemo(signal?: AbortSignal) {
   const run = await post<Api["RunState"]>(
     "/runs", { blueprint_id: saved.id, seed: demoSeed, locale } satisfies Api["RunRequest"], signal,
   );
-  return { blueprint: saved.blueprint, run };
+  sessionStorage.setItem(sessionKey, run.id);
+  return { blueprint: saved.blueprint, days: [{ run, ledger: [], decisions: [] }], pending_decisions: [] };
 }
 
 export default function Workspace() {
@@ -76,9 +91,10 @@ export default function Workspace() {
 
   useEffect(() => {
     const controller = new AbortController();
-    openDemo(controller.signal).then(({ blueprint, run }) => {
+    openDemo(controller.signal).then(({ blueprint, days, pending_decisions }) => {
       setBlueprint(blueprint);
-      setHistory([{ run, ledger: [] }]);
+      setHistory(days);
+      setDecision(pending_decisions.at(-1));
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not start the demo.");
     }).finally(() => {
@@ -125,9 +141,9 @@ export default function Workspace() {
     setBusy(true);
     setError("");
     try {
-      const { blueprint, run } = await openDemo();
+      const { blueprint, days } = await openDemo(undefined, true);
       setBlueprint(blueprint);
-      setHistory([{ run, ledger: [] }]);
+      setHistory(days);
       selectDay(undefined);
       setDecision(undefined);
       setActivity([]);

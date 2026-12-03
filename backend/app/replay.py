@@ -23,7 +23,7 @@ class DraftEvents:
     def emit(self, identifier: UUID, make_event: Callable[[int], StreamEvent]) -> None:
         if identifier != self.branch.id:
             raise UnknownResource("The event does not belong to this replay.")
-        self.branch.events.append(make_event(len(self.branch.events) + 1))
+        self.branch.publish(make_event)
 
 
 World = Callable[[DraftEvents, RunState, list[LedgerLine]], Awaitable[int]]

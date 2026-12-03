@@ -278,11 +278,11 @@ Exactly two AI agents. No external agent framework.
 | Backend | Python + FastAPI (SSE for live events) |
 | AI | Gemini API via Google GenAI SDK (function calling + structured output) |
 | Engine | Deterministic Python modules |
-| Database | Supabase PostgreSQL (anonymous session, no login) |
+| Database | Firebase Cloud Firestore (anonymous session, no login) |
 | Deployment | Vercel (frontend) + Google Cloud Run (backend) |
 
 `User → Next.js → FastAPI → Agent Controller → World / Coach Agent → Gemini API`
-`Validated output → Finance Engine → Supabase → SSE stream → UI and 3D scene`
+`Validated output → Finance Engine → Firebase Firestore → SSE stream → UI and 3D scene`
 
 Model IDs are read from current Gemini docs at build time and kept in environment variables.
 
@@ -347,7 +347,7 @@ Model IDs are read from current Gemini docs at build time and kept in environmen
 | Idea and uniqueness | Agent-led simulation plus counterfactual replay and stress test replace trial-and-error with real savings |
 | End-to-end functionality | Idea → blueprint → 30-day run → replay → report, with demo mode |
 | UI/UX | Premium SaaS UI and an inspectable 3D environment, with Lite 2D and Urdu support |
-| Shippability | Vercel, Cloud Run, Supabase, fallbacks, tests |
+| Shippability | Vercel, Cloud Run, Firebase Firestore, fallbacks, tests |
 | Use of agents | Two tool-using agents with validation, plus a deterministic engine that keeps results trustworthy |
 | Local award | Pakistan realism pack, PKR, udhaar, COD, Roman Urdu |
 | Accessibility award | Urdu and RTL, text equivalent for all 3D content, WCAG 2.2 AA target, reduced motion |

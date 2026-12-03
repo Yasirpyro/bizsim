@@ -1,0 +1,8 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "bizsim_run_parts", "fieldPath": "payload", "indexes": [] },
+    { "collectionGroup": "bizsim_events", "fieldPath": "event", "indexes": [] },
+    { "collectionGroup": "bizsim_blueprints", "fieldPath": "blueprint", "indexes": [] }
+  ]
+}

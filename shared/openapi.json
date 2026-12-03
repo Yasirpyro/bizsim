@@ -325,6 +325,56 @@
         }
       }
     },
+    "/runs/{id}/session": {
+      "get": {
+        "summary": "Restore Run",
+        "operationId": "restore_run_runs__id__session_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSession"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{id}/decisions": {
       "post": {
         "summary": "Record Decision",
@@ -2323,6 +2373,50 @@
           "blueprint_id"
         ],
         "title": "RunRequest"
+      },
+      "RunSession": {
+        "properties": {
+          "blueprint": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductBlueprint"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceBlueprint"
+              }
+            ],
+            "title": "Blueprint",
+            "discriminator": {
+              "propertyName": "model",
+              "mapping": {
+                "product": "#/components/schemas/ProductBlueprint",
+                "service": "#/components/schemas/ServiceBlueprint"
+              }
+            }
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AdvanceResult"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "pending_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSaved"
+            },
+            "type": "array",
+            "title": "Pending Decisions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "blueprint",
+          "days",
+          "pending_decisions"
+        ],
+        "title": "RunSession"
       },
       "RunState": {
         "properties": {

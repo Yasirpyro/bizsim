@@ -215,7 +215,7 @@ At the start of Phase 0, list the skill folders in the repo and in the user dire
 | Subagent | Role | Owns | Skills |
 |---|---|---|---|
 | `core-sim-dev` | Deterministic finance engine, product and service scenario configs, seeded RNG, snapshots, replay logic, stress test, Viability Score, property tests | `/backend/engine`, `/backend/scenarios`, engine tests | `error-diagnosis` |
-| `agent-api-dev` | World and Coach agents, tools, prompts, Agent Controller, validators, fallbacks, agent eval, FastAPI routes, SSE stream, Supabase schema, Dockerfile, Cloud Run deploy, generated TS types | `/backend/agents`, `/backend/controller`, `/backend/app`, `/backend/schemas` (after freeze: by approval only), `/shared` | `error-diagnosis` |
+| `agent-api-dev` | World and Coach agents, tools, prompts, Agent Controller, validators, fallbacks, agent eval, FastAPI routes, SSE stream, Firebase Firestore, Dockerfile, Cloud Run deploy, generated TS types | `/backend/agents`, `/backend/controller`, `/backend/app`, `/backend/schemas` (after freeze: by approval only), `/shared` | `error-diagnosis` |
 | `frontend-dev` | Next.js app, all screens except the 3D scene, design tokens from `re-designs/`, ledger, timeline, decision cards, Agent Log, replay compare, report and PDF export, i18n and RTL, accessibility, Vercel deploy, Playwright screenshot checks against references | `/frontend` (except `/frontend/scene`), `/docs/design-tokens.md` | `frontend-design`, `copywriting`, `pdf` |
 | `scene-dev` | 3D environment: four areas, ambient loops, auto-tour camera, inspect mode, event-to-animation map, Lite 2D view, asset pipeline | `/frontend/scene`, `/docs/assets-licenses.md` | `frontend-design` |
 
@@ -240,7 +240,7 @@ Today is Wednesday 2 December 2026. Submit by Friday 4 December, 11:59 PM PKT. A
 
 | Phase | When | Goal | Exit check |
 |---|---|---|---|
-| 0 Foundation | Wed, first 3 h | Repo, contracts frozen, design tokens, diagrams, credits redeemed, Supabase project, skills map | Contracts committed. `docs/credits-proof.md` started |
+| 0 Foundation | Wed, first 3 h | Repo, contracts frozen, design tokens, diagrams, credits redeemed, database project, skills map | Contracts committed. `docs/credits-proof.md` started |
 | 1 Core | Wed | Engine + product config + seeded runs + snapshots + API skeleton + UI shell in new theme + static 3D scene | Invariants pass. A run completes 30 days via API with scripted events |
 | 2 Agents and UI | Thu | World and Coach agents with tools, SSE, simulation workspace, ledger, timeline, 3D ambient loops and tour, service config | End-to-end run with real Gemini and with fallback, for both models |
 | 3 Differentiators | Thu night | Replay compare, stress test, Viability Score, report, Urdu toggle, demo mode, 3D inspect mode and event animations | Replay no-change test is exact |
@@ -261,7 +261,7 @@ Feature freeze: Friday 12:00 PM PKT. After that, fix bugs only.
 - [ ] Final report shows score, stress test, risks, lessons. PDF export works.
 - [ ] UI matches the reference style. Screenshots checked at desktop and mobile widths.
 - [ ] Accessibility checks pass on the main flow.
-- [ ] Deployed: Vercel (frontend), Cloud Run (backend), Supabase (database).
+- [ ] Deployed: Vercel (frontend), Cloud Run (backend), Firebase Firestore (database).
 - [ ] `docs/credits-proof.md` has the screenshot and the use description.
 - [ ] README has setup, architecture, diagrams, and limits.
 - [ ] Demo video (max 3 min) recorded. GitHub repo link ready.

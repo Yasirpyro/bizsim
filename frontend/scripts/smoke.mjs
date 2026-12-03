@@ -108,6 +108,9 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByLabel("Daily paid ads budget (PKR)").fill("100");
   await page.getByRole("button", { name: "Save decision" }).click();
   await page.getByText("Day 9 paid ads budget saved", { exact: false }).waitFor();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByText("Day 8 · Recorded transactions").waitFor();
+  await page.getByText("Day 9 paid ads budget saved", { exact: false }).waitFor();
   await page.getByRole("button", { name: "Simulate day 9" }).click();
   await page.getByRole("button", { name: "Ledger", exact: true }).click();
   await page.getByText("Day 9 · Recorded transactions").waitFor();

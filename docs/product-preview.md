@@ -23,7 +23,7 @@ The home page is onboarding. Use the idea form for clothing products and design 
 
 The demo uses seed 2026. Opening inventory reduces starting cash. Sales revenue and cost of goods affect profit on the sale day. The courier pays cash-on-delivery sales after the configured delay. Supplier credit increases payables until its due date. Returns go back to available stock and still incur a courier fee. Every estimate in the scenario is a simulated assumption.
 
-The local API keeps all data in memory. The demo restarts on a fresh page or when the API process restarts.
+Reloading a workspace restores the run in the same browser tab. The restart button creates a new run. Set up Firebase to preserve runs across API restarts. The local memory store is cleared when the API stops.
 
 For replay, open **Decision**, select **Try a high-spend strategy**, then save and simulate. Run at least one more day. In **Decision replay**, set a lower alternative budget and compare. Leave the alternative blank to reproduce the original decision. The market event list identifies reused and regenerated inputs.
 

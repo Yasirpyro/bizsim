@@ -240,6 +240,12 @@ class AdvanceResult(Contract):
     decisions: list[DecisionSaved]
 
 
+class RunSession(Contract):
+    blueprint: Blueprint
+    days: list[AdvanceResult]
+    pending_decisions: list[DecisionSaved]
+
+
 class ReplayRequest(Contract):
     decision_id: UUID
     alternative: Action | None = None
