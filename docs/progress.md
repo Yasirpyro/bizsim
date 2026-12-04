@@ -108,3 +108,33 @@ METRICS: 1,516 ms Gemini p95 across 42 attempts. 1 timeout (2.38%). World 20/21 
 BLOCKERS: None for the Wave 1 acceptance check.
 NEXT: Add the World event deck, decision cards, verified Coach reviews, and idea-specific assumptions in Wave 2.
 ```
+
+```text
+TASK: T3
+DONE: Persist a validated event deck per seed and model. Generate eight decision cards with engine previews. Pause for manual answers, support automatic defaults, and replay any applied card.
+FILES: backend/agents/world_deck.py, backend/engine/decision_events.py, backend/app/product_runs.py, backend/app/firestore_runs.py, backend/app/replay.py, frontend/app/market-decision.tsx, frontend/app/workspace.tsx, frontend/app/run-review.tsx
+TESTS: Pass. Both local models passed the same-seed default and replay test. The hosted probe completed three 30-day runs and replayed eight of eight cards.
+METRICS: Eight cards per hosted run, with a minimum of three adverse events enforced by deck validation. Manual and automatic defaults matched the final position exactly.
+BLOCKERS: None for card simulation and replay. Browser smoke verification is separate.
+NEXT: Use the saved cards in Report v2.
+```
+
+```text
+TASK: T4
+DONE: Schedule weekly debriefs and decision reviews. Verify every cited metric against tool output and compute alternatives by deterministic replay.
+FILES: backend/agents/coach_claims.py, backend/agents/coach_review.py, backend/agents/coach_tools.py, backend/app/alternatives.py, backend/tests/agent_eval.py, scripts/wave2_probe.py
+TESTS: Pass. 15 evaluation cases and three hosted runs.
+METRICS: 35/36 reviews validated without fallback (97.2%). All 36 claims matched numeric tool evidence. The same-seed service rerun used 12 cached results. The hosted sample recorded 29 model attempts with 4 timeouts and 6,004 ms p95.
+BLOCKERS: The hosted sample missed the Wave 1 Gemini latency and timeout targets. The candidate remains on a test URL.
+NEXT: Compare the fresh-seed rerun with the Wave 1 targets.
+```
+
+```text
+TASK: T5
+DONE: Add profile-specific inputs, editable ranges, confirmation checks, and an assumptions section that labels default estimates.
+FILES: backend/app/ideas.py, backend/engine/idea_assumptions.py, backend/scenarios/idea_profiles.py, backend/app/assessment.py, frontend/app/assumption-fields.tsx, frontend/app/blueprint-editor.tsx
+TESTS: Pass. The same-seed comparison rejected unconfirmed drafts and ran both confirmed custom ideas for 30 days.
+METRICS: At PKR 100,000 capital, healthcare automation earned PKR 60,000 with PKR 114,340 operating costs. Branding design earned PKR 16,000 with PKR 67,284 operating costs.
+BLOCKERS: None for the backend checks.
+NEXT: Carry the applied assumptions and default labels into Report v2.
+```

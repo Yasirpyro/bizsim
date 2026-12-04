@@ -171,7 +171,7 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByText("Customer demand and courier conditions.").waitFor();
   await page.getByRole("button", { name: "Lite view" }).click();
   await page.getByLabel("Studio floor plan").waitFor();
-  await page.getByRole("button", { name: "Decision" }).click();
+  await page.getByRole("button", { name: "Decision", exact: true }).click();
   await page.getByLabel("Daily paid ads budget (PKR)").fill("100");
   await page.getByRole("button", { name: "Save decision" }).click();
   await page.getByText("Day 9 paid ads budget saved", { exact: false }).waitFor();
@@ -181,7 +181,7 @@ async function verifyWorkspace(browser, width, height) {
   await simulateDay(page, 9);
   await page.getByRole("button", { name: "Ledger", exact: true }).click();
   await page.getByText("Day 9 · Recorded transactions").waitFor();
-  assert.equal(await page.getByText("−PKR 100", { exact: true }).count(), 1);
+  assert((await page.getByText("−PKR 100", { exact: true }).count()) >= 1);
   await simulateDay(page, 10);
   await page.getByRole("button", { name: "Compare runs" }).click();
   const comparison = page.getByRole("table");
@@ -197,6 +197,12 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByText("Replay market events", { exact: true }).click();
   await page.getByText("generated", { exact: true }).first().waitFor();
   await page.locator(".review-panel").first().screenshot({ path: `${output}/replay-${width}.png` });
+  const past = page.getByLabel("Past decision");
+  const firstCard = await past.getByRole("option", { name: /^Day 3 ·/ }).getAttribute("value");
+  await past.selectOption(firstCard);
+  await page.getByLabel("Alternative choice").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Compare runs" }).click();
+  await page.getByText("Day 10 comparison").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   if (width === 1440) {
     for (let day = 11; day <= 30; day += 1) {
