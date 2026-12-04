@@ -250,6 +250,112 @@
   "win_bps": 2500,
   "contractor_cost_per_hour_pkr": 1200,
   "milestone_delay_days": 5,
+  "card_types": [
+    {
+      "id": "client_late_payment",
+      "adverse": true,
+      "character": "client",
+      "dialogue": {"en":"Our payment will be late. Can your team wait?","ur":"ہماری ادائیگی دیر سے ہوگی۔ کیا آپ انتظار کر سکتے ہیں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "wait",
+      "options": [
+        {"id":"wait","label":{"en":"Wait for payment","ur":"ادائیگی کا انتظار"},"effect":{"receivable_delay":2}},
+        {"id":"follow_up","label":{"en":"Follow up today","ur":"آج رابطہ کریں"},"effect":{"receivable_delay":1,"expense_bps":40}}
+      ]
+    },
+    {
+      "id": "scope_creep",
+      "adverse": true,
+      "character": "client",
+      "dialogue": {"en":"Could you add a few more items to the current project?","ur":"کیا آپ موجودہ کام میں کچھ اور چیزیں شامل کر سکتے ہیں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "absorb",
+      "options": [
+        {"id":"absorb","label":{"en":"Do the extra work","ur":"اضافی کام کریں"},"effect":{"owner_hours_lost":1,"expense_bps":80}},
+        {"id":"scope","label":{"en":"Keep the agreed scope","ur":"طے شدہ کام تک رہیں"},"effect":{"demand_bps":-450}}
+      ]
+    },
+    {
+      "id": "referral_lead",
+      "adverse": false,
+      "character": "client",
+      "dialogue": {"en":"I know another team that needs your help. Can I introduce you?","ur":"ایک اور ٹیم کو آپ کی مدد چاہیے۔ کیا میں تعارف کرا دوں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "decline",
+      "options": [
+        {"id":"decline","label":{"en":"Pass on the lead","ur":"تعارف سے انکار کریں"},"effect":{}},
+        {"id":"follow_up","label":{"en":"Follow up on the lead","ur":"نئے رابطے سے بات کریں"},"effect":{"demand_bps":3000,"expense_bps":70}}
+      ]
+    },
+    {
+      "id": "competitor_undercut",
+      "adverse": true,
+      "character": "client",
+      "dialogue": {"en":"Another provider has offered a lower quote for this work.","ur":"ایک اور فراہم کنندہ نے اس کام کی کم قیمت دی ہے۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "hold",
+      "options": [
+        {"id":"hold","label":{"en":"Keep your rate","ur":"اپنی قیمت برقرار رکھیں"},"effect":{"demand_bps":-1000}},
+        {"id":"pitch","label":{"en":"Make a revised pitch","ur":"نئی پیشکش کریں"},"effect":{"demand_bps":700,"expense_bps":100}}
+      ]
+    },
+    {
+      "id": "power_outage",
+      "adverse": true,
+      "character": "landlord",
+      "dialogue": {"en":"The power is out. Restoration could take most of the workday.","ur":"بجلی بند ہے۔ بحالی میں کام کا زیادہ تر دن لگ سکتا ہے۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "wait",
+      "options": [
+        {"id":"wait","label":{"en":"Work with limited power","ur":"کم بجلی میں کام کریں"},"effect":{"owner_hours_lost":2,"demand_bps":-600}},
+        {"id":"backup","label":{"en":"Pay for backup power","ur":"بیک اپ بجلی لیں"},"effect":{"owner_hours_lost":0,"expense_bps":140}}
+      ]
+    },
+    {
+      "id": "client_cancels_milestone",
+      "adverse": true,
+      "character": "client",
+      "dialogue": {"en":"We have to cancel the current milestone. Can we close it today?","ur":"ہمیں موجودہ مرحلہ منسوخ کرنا ہے۔ کیا اسے آج بند کر سکتے ہیں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "cancel",
+      "options": [
+        {"id":"cancel","label":{"en":"Close the milestone","ur":"مرحلہ بند کریں"},"effect":{"cancellation":true,"demand_bps":-500}},
+        {"id":"reschedule","label":{"en":"Reschedule the remaining work","ur":"باقی کام کی نئی تاریخ دیں"},"effect":{"owner_hours_lost":1,"expense_bps":85}}
+      ]
+    },
+    {
+      "id": "tool_price_hike",
+      "adverse": true,
+      "character": "supplier",
+      "dialogue": {"en":"Your software plan now costs more. Will you renew it?","ur":"آپ کے سافٹ ویئر کی قیمت بڑھ گئی ہے۔ کیا آپ تجدید کریں گے؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "renew",
+      "options": [
+        {"id":"renew","label":{"en":"Renew the current plan","ur":"موجودہ منصوبے کی تجدید کریں"},"effect":{"expense_bps":220}},
+        {"id":"switch","label":{"en":"Switch to a basic plan","ur":"سادہ منصوبے پر جائیں"},"effect":{"owner_hours_lost":1,"expense_bps":30}}
+      ]
+    },
+    {
+      "id": "urgent_rush_job",
+      "adverse": false,
+      "character": "client",
+      "dialogue": {"en":"We need a short project done right away. Can you take it?","ur":"ہمیں ایک چھوٹا منصوبہ فوراً چاہیے۔ کیا آپ لے سکتے ہیں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "decline",
+      "options": [
+        {"id":"decline","label":{"en":"Decline the rush job","ur":"فوری کام سے انکار کریں"},"effect":{}},
+        {"id":"accept","label":{"en":"Book a rush slot","ur":"فوری کام کا وقت دیں"},"effect":{"take_job":true,"expense_bps":150}}
+      ]
+    }
+  ],
   "events": [
     {
       "day": 6,

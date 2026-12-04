@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/cards/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Card */
+        post: operations["answer_card_runs__id__cards_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/advance": {
         parameters: {
             query?: never;
@@ -428,6 +445,16 @@ export interface components {
             id: string;
             /** Blueprint */
             blueprint: components["schemas"]["ProductBlueprint"] | components["schemas"]["ServiceBlueprint"];
+        };
+        /** CardAnswer */
+        CardAnswer: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Option Id */
+            option_id: string;
         };
         /** CardOption */
         CardOption: {
@@ -992,6 +1019,8 @@ export interface components {
             /** Lessons */
             lessons: components["schemas"]["CitedClaim"][];
             stress: components["schemas"]["StressResult"];
+            /** Assumptions Used */
+            assumptions_used?: components["schemas"]["AssumptionItem"][];
         };
         /** ReportProgress */
         ReportProgress: {
@@ -1396,16 +1425,6 @@ export interface components {
             delta_min_cash: number;
             /** Delta Runway Days */
             delta_runway_days: number;
-        };
-        /** CardAnswer */
-        CardAnswer: {
-            /**
-             * Card Id
-             * Format: uuid
-             */
-            card_id: string;
-            /** Option Id */
-            option_id: string;
         };
         /** CashBin */
         CashBin: {
@@ -1905,6 +1924,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    answer_card_runs__id__cards_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionRecord"];
                 };
             };
             /** @description Validation Error */

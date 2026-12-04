@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { AssumptionFields, requiredAssumptions } from "./assumption-fields";
 import { useLanguage } from "./language";
 import { type Api, post } from "./simulation-api";
 import "./editor.css";
@@ -34,18 +35,29 @@ function TextField({ label, value, onChange }: {
   return <label>{tr(label)}<input required value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
-export default function BlueprintEditor({ initial, onStart }: {
-  initial: Blueprint; onStart: (saved: Api["BlueprintSaved"]) => void;
+export default function BlueprintEditor({ initial, onStart, focusOnMount = false }: {
+  initial: Blueprint; onStart: (saved: Api["BlueprintSaved"]) => void; focusOnMount?: boolean;
 }) {
   const { tr } = useLanguage();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [approval, setApproval] = useState("");
+  const custom = draft.assumptions.some((item) => item.field === "business_profile");
+  const assumptionItems = draft.assumption_items ?? [];
+  const required = custom ? requiredAssumptions(assumptionItems, draft.model) : [];
+  const confirmation = JSON.stringify(required.map((key) =>
+    [key, assumptionItems.find((item) => item.key === key)?.value]));
+  const approved = approval === confirmation;
   const assumption = (field: string) => draft.assumptions.find((item) => item.field === field)?.source_type ?? "assumption";
   const editableAssumption = (key: string) => draft.assumption_items?.find((item) => item.key === key);
   const ownerDraw = editableAssumption("owner_draw_pkr");
   const platformFee = editableAssumption("platform_fee_bps");
 
+  useEffect(() => {
+    if (focusOnMount) heading.current?.focus();
+  }, [focusOnMount]);
   function updateAssumption(key: string, value: number) {
     return draft.assumption_items?.map((item) => item.key === key ? { ...item, value, source: "user" as const } : item);
   }
@@ -55,7 +67,13 @@ export default function BlueprintEditor({ initial, onStart }: {
     setBusy(true);
     setError("");
     try {
-      onStart(await post<Api["BlueprintSaved"]>("/blueprints", draft));
+      if (custom && !approved) throw new Error("Confirm your price, expected volume, and three highest costs first.");
+      const payload = custom ? {
+        ...draft,
+        assumption_items: assumptionItems.map((item) => required.includes(item.key)
+          ? { ...item, confirmed: approved } : item),
+      } : draft;
+      onStart(await post<Api["BlueprintSaved"]>("/blueprints", payload));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the blueprint.");
     } finally {
@@ -64,7 +82,7 @@ export default function BlueprintEditor({ initial, onStart }: {
   }
 
   return <section className="blueprint-editor panel" aria-label={tr("Starting blueprint")}>
-    <div className="panel-heading"><div><h2>{tr("Starting blueprint")}</h2><p>{draft.name}</p></div></div>
+    <div className="panel-heading"><div><h2 ref={heading} tabIndex={focusOnMount ? -1 : undefined}>{tr("Starting blueprint")}</h2><p>{draft.name}</p></div></div>
     <form className="editor-form" onSubmit={save}>
       <fieldset disabled={busy}>
         <legend>{tr("Business details")}</legend>
@@ -73,12 +91,25 @@ export default function BlueprintEditor({ initial, onStart }: {
           <TextField label="Location" value={draft.location} onChange={(location) => setDraft({ ...draft, location })} />
           <TextField label="Target customers" value={draft.target_customers} onChange={(target_customers) => setDraft({ ...draft, target_customers })} />
           <TextField label="Description" value={draft.description} onChange={(description) => setDraft({ ...draft, description })} />
-          <NumberField label="Starting capital (PKR)" value={draft.starting_capital_pkr} assumption={assumption("starting_capital_pkr")}
-            onChange={(starting_capital_pkr) => setDraft({ ...draft, starting_capital_pkr })} />
-          <NumberField label="Daily advertising (PKR)" value={draft.marketing_cost_pkr} assumption={assumption("marketing_cost_pkr")}
-            onChange={(marketing_cost_pkr) => setDraft({ ...draft, marketing_cost_pkr })} />
+          {custom ? <TextField label="Offer name" value={draft.model === "product" ? draft.products[0].name : draft.services[0].name}
+            onChange={(name) => setDraft(draft.model === "product"
+              ? { ...draft, products: [{ ...draft.products[0], name }, ...draft.products.slice(1)] }
+              : { ...draft, services: [{ ...draft.services[0], name }, ...draft.services.slice(1)] })} /> : <>
+            <NumberField label="Starting capital (PKR)" value={draft.starting_capital_pkr} assumption={assumption("starting_capital_pkr")}
+              onChange={(starting_capital_pkr) => setDraft({ ...draft, starting_capital_pkr })} />
+            <NumberField label="Daily advertising (PKR)" value={draft.marketing_cost_pkr} assumption={assumption("marketing_cost_pkr")}
+              onChange={(marketing_cost_pkr) => setDraft({ ...draft, marketing_cost_pkr })} />
+          </>}
         </div>
       </fieldset>
+      {custom ? <AssumptionFields items={assumptionItems} model={draft.model} required={required} checked={approved} disabled={busy}
+        onConfirm={(checked) => setApproval(checked ? confirmation : "")}
+        onChange={(key, value) => setDraft({
+          ...draft,
+          assumption_items: assumptionItems.map((item) => item.key === key ? {
+            ...item, value, source: "user", confirmed: !required.includes(key) && Number.isFinite(value),
+          } : item),
+        })} /> : <>
       <fieldset disabled={busy}>
         <legend>{tr("Operating costs (PKR)")}</legend>
         <div className="editor-fields">
@@ -147,6 +178,7 @@ export default function BlueprintEditor({ initial, onStart }: {
               });
             }} />
         </div>
+      </>}
       </>}
       {error && <div role="alert" className="error-state">{tr(error)}</div>}
       <button type="submit" className="primary" disabled={busy}>{tr(busy ? "Saving…" : "Start simulation")} <ArrowRight size={16} /></button>

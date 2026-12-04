@@ -147,4 +147,5 @@ def choices(run: SimulationRun) -> RunChoices:
         offers=offers,
         supplier_id=PRODUCT.supplier_id if model == "product" else None,
         rider_id=PRODUCT.rider_id if model == "product" else None,
+        pending_card=run.outstanding_card,
     )

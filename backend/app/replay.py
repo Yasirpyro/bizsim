@@ -1,7 +1,14 @@
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from uuid import UUID, uuid4, uuid5
 
-from backend.app.product_runs import SimulationRun, SimulationRuns, Snapshot, UnknownResource
+from backend.app.product_runs import (
+    SimulationRun,
+    SimulationRuns,
+    UnknownResource,
+    calculate_card_day,
+)
+from backend.engine.decision_events import SelectedEvent, selected_event
 from backend.engine.product import RuleViolation
 from backend.scenarios.config import PRODUCT, SERVICE
 from backend.schemas.models import (
@@ -29,31 +36,75 @@ class DraftEvents:
 World = Callable[[DraftEvents, RunState, list[LedgerLine]], Awaitable[int]]
 
 
-def try_day(
-    run: SimulationRun, decisions: list[DecisionSaved], demand: int
-) -> tuple[Snapshot, list[LedgerLine], list[DecisionSaved]]:
-    accepted: list[DecisionSaved] = []
-    skipped: list[LedgerLine] = []
-    snapshot, ledger = run.calculate([], demand)
-    for decision in decisions:
-        try:
-            snapshot, ledger = run.calculate([*accepted, decision], demand)
-        except RuleViolation:
-            day = run.current.day + 1
-            skipped.append(
-                LedgerLine(
-                    id=uuid5(run.id, f"{day}:skipped:{decision.id}"),
-                    day=day,
-                    description=f"Decision skipped: {decision.action.kind.replace('_', ' ')}",
-                    cash_change_pkr=0,
-                    revenue_change_pkr=0,
-                    cogs_change_pkr=0,
-                    opex_change_pkr=0,
-                )
-            )
-        else:
-            accepted.append(decision)
-    return snapshot, [*ledger, *skipped], accepted
+def _branch(source: SimulationRun, day: int) -> SimulationRun:
+    return replace(
+        source,
+        id=uuid4(),
+        snapshots=source.snapshots[:day],
+        ledger=[line for line in source.ledger if line.day < day],
+        decisions=[decision for decision in source.decisions if decision.day < day],
+        events=[],
+        event_count=0,
+        lease_id=None,
+        lease_until=0,
+        demand_bps=source.demand_history[day - 2] if day > 1 else 10_000,
+        demand_history=source.demand_history[: day - 1],
+        original_id=source.id,
+        divergence_day=None,
+        decision_cards=source.decision_cards.copy(),
+        card_decisions=source.card_decisions.copy(),
+        applied_events=source.applied_events.copy(),
+        pending_card=None,
+        pending_answer=None,
+    )
+
+
+def _recorded_event(source: SimulationRun, day: int) -> SelectedEvent | None:
+    decision = next((record for record in source.card_decisions if record.day == day), None)
+    event = next((event for event in source.applied_events if event.day == day), None)
+    if event is None or decision is None:
+        return None
+    return selected_event(source.blueprint.model, event, decision.option_id)
+
+
+def replay_card_branch(
+    source: SimulationRun, card_id: UUID, option_id: str | None
+) -> SimulationRun:
+    """Recompute an applied card against recorded market data and earlier decisions."""
+    chosen = next((record for record in source.card_decisions if record.card_id == card_id), None)
+    if chosen is None:
+        raise UnknownResource("The run does not contain that applied card decision.")
+    branch = _branch(source, chosen.day)
+    branch.recorded_replay = True
+    if option_id is not None and option_id != chosen.option_id:
+        original = _recorded_event(source, chosen.day)
+        if original is None:
+            raise RuntimeError("An applied card is missing its recorded event.")
+        selected_event(source.blueprint.model, original.draft, option_id)
+        branch.divergence_day = chosen.day
+        branch.card_decisions = [
+            record.model_copy(update={"option_id": option_id, "source": "user"})
+            if record.card_id == card_id
+            else record
+            for record in branch.card_decisions
+        ]
+    for day in range(chosen.day, source.current.day + 1):
+        actions = [decision for decision in source.decisions if decision.day == day]
+        demand = source.demand_history[day - 1]
+        event = _recorded_event(branch, day)
+        snapshot, ledger, accepted = calculate_card_day(
+            branch,
+            actions,
+            demand,
+            event=event,
+            namespace=source.id if branch.divergence_day is None else branch.id,
+        )
+        branch.snapshots.append(snapshot)
+        branch.ledger.extend(ledger)
+        branch.decisions.extend(accepted)
+        branch.demand_history.append(demand)
+        branch.demand_bps = demand
+    return branch
 
 
 async def replay(
@@ -61,6 +112,18 @@ async def replay(
 ) -> ReplayResult:
     if source.original_id is not None:
         raise RuleViolation("Open the original run to replay another decision.")
+    card = next(
+        (record for record in source.card_decisions if record.card_id == request.decision_id),
+        None,
+    )
+    if card is not None:
+        if request.alternative is not None:
+            raise RuleViolation("Select an alternative card option.")
+        branch = replay_card_branch(source, request.decision_id, request.alternative_option_id)
+        store.register_branch(branch)
+        return ReplayResult(original_run_id=source.id, branch=branch.state(), branch_day=card.day)
+    if request.alternative_option_id is not None:
+        raise UnknownResource("The run does not contain that applied card decision.")
     chosen = next(
         (decision for decision in source.decisions if decision.id == request.decision_id), None
     )
@@ -69,17 +132,7 @@ async def replay(
     if chosen.day > source.current.day:
         raise RuleViolation("Replay a decision after its day has been simulated.")
 
-    branch = SimulationRun(
-        id=uuid4(),
-        blueprint_id=source.blueprint_id,
-        blueprint=source.blueprint,
-        seed=source.seed,
-        snapshots=source.snapshots[: chosen.day],
-        ledger=[line for line in source.ledger if line.day < chosen.day],
-        decisions=[decision for decision in source.decisions if decision.day < chosen.day],
-        demand_history=source.demand_history[: chosen.day - 1],
-        original_id=source.id,
-    )
+    branch = _branch(source, chosen.day)
     emitter = DraftEvents(branch)
     for day in range(chosen.day, source.current.day + 1):
         decisions = [decision for decision in source.decisions if decision.day == day]
@@ -92,7 +145,9 @@ async def replay(
             ]
         if branch.divergence_day is None:
             demand = source.demand_history[day - 1]
-            snapshot, ledger = branch.calculate(decisions, demand, source.id)
+            snapshot, ledger, decisions = calculate_card_day(
+                branch, decisions, demand, namespace=source.id, event=_recorded_event(branch, day)
+            )
             original_snapshot = source.snapshots[day]
             original_lines = [line for line in source.ledger if line.day == day]
             if snapshot != original_snapshot or ledger != original_lines:
@@ -105,7 +160,9 @@ async def replay(
             demand = branch.demand_bps
             if day == branch.divergence_day + 1 or day in {5, 10, 15, 20, 25, 30}:
                 demand = await world(emitter, branch.state(), branch.ledger[-12:])
-            snapshot, ledger, decisions = try_day(branch, decisions, demand)
+            snapshot, ledger, decisions = calculate_card_day(
+                branch, decisions, demand, event=_recorded_event(branch, day)
+            )
         branch.snapshots.append(snapshot)
         branch.ledger.extend(ledger)
         branch.decisions.extend(decisions)
@@ -130,10 +187,26 @@ def _markets(run: SimulationRun, horizon: int, *, branch: bool = False) -> list[
                 kind="market_conditions",
                 summary=summary,
                 origin="generated"
-                if branch and run.divergence_day is not None and day > run.divergence_day
+                if branch
+                and not run.recorded_replay
+                and run.divergence_day is not None
+                and day > run.divergence_day
                 else "recorded",
             )
         )
+        event = _recorded_event(run, day)
+        if event is not None:
+            card = next(card for card in run.decision_cards if card.day == day)
+            label = next(option.label for option in card.options if option.id == event.option_id)
+            events.append(
+                SimulatedEvent(
+                    id=card.event_id,
+                    day=day,
+                    kind=event.draft.kind,
+                    summary=f"{card.dialogue} {label}",
+                    origin="recorded",
+                )
+            )
     return events
 
 

@@ -1,6 +1,7 @@
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, NonNegativeInt, PositiveInt
+from pydantic import Field, NonNegativeInt, PositiveInt, model_validator
 
 from backend.schemas.models import (
     BasisPoints,
@@ -18,6 +19,49 @@ class ScriptedEvent(Contract):
     title: Text
     demand_bps: NonNegativeInt = 10_000
     courier_delay_days: NonNegativeInt = 0
+
+
+class CardText(Contract):
+    en: Text
+    ur: Text
+
+
+class CardEffect(Contract):
+    demand_bps: int = 0
+    expense_bps: NonNegativeInt = 0
+    unit_cost_bps: NonNegativeInt = 0
+    receivable_delay: NonNegativeInt = 0
+    owner_hours_lost: NonNegativeInt = 0
+    marketing_cost_bps: NonNegativeInt = 0
+    cod_return_bps: NonNegativeInt = 0
+    take_job: bool = False
+    cancellation: bool = False
+
+
+class EventOption(Contract):
+    id: Text
+    label: CardText
+    effect: CardEffect
+
+
+class CardType(Contract):
+    id: Text
+    adverse: bool
+    character: Literal["supplier", "client", "customer", "landlord"]
+    dialogue: CardText
+    min_strength: PositiveInt = 1
+    max_strength: PositiveInt = 3
+    default_option_id: Text
+    options: list[EventOption] = Field(min_length=2, max_length=3)
+
+    @model_validator(mode="after")
+    def check_options(self) -> "CardType":
+        ids = {option.id for option in self.options}
+        if len(ids) != len(self.options) or self.default_option_id not in ids:
+            raise ValueError("An event needs unique options and a listed default.")
+        if self.min_strength > self.max_strength:
+            raise ValueError("Event strength limits are reversed.")
+        return self
 
 
 class ProductScenario(Contract):
@@ -41,6 +85,7 @@ class ProductScenario(Contract):
     cost_inflation_bps: NonNegativeInt = 0
     price_realization_bps: NonNegativeInt = 10_000
     events: list[ScriptedEvent]
+    card_types: list[CardType] = Field(min_length=8)
     sources: dict[Text, Text] = Field(min_length=1)
 
 
@@ -72,6 +117,7 @@ class ServiceScenario(Contract):
     cost_inflation_bps: NonNegativeInt = 0
     price_realization_bps: NonNegativeInt = 10_000
     events: list[ScriptedEvent]
+    card_types: list[CardType] = Field(min_length=8)
     sources: dict[str, str]
 
 

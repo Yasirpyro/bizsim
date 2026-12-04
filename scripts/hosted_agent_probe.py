@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from threading import Event
 from time import perf_counter
 from typing import Any
@@ -42,6 +44,22 @@ class HostedProbe:
                 if stop.is_set():
                     return
 
+    @asynccontextmanager
+    async def listen(self, path: str) -> AsyncIterator[None]:
+        ready, stop = Event(), Event()
+        stream = asyncio.create_task(
+            asyncio.to_thread(self.keep_stream, path + "/stream", ready, stop)
+        )
+        try:
+            if not await asyncio.to_thread(ready.wait, 20):
+                if stream.done():
+                    await stream
+                raise TimeoutError("The hosted event stream did not open.")
+            yield
+        finally:
+            stop.set()
+            await stream
+
     async def run(
         self, blueprint: Blueprint, seed: int, interval: float
     ) -> tuple[list[StreamEvent], list[int]]:
@@ -52,16 +70,8 @@ class HostedProbe:
             self.request, "/runs", {"blueprint_id": saved["id"], "seed": seed}
         )
         path = f"/runs/{state['id']}"
-        ready, stop = Event(), Event()
-        stream = asyncio.create_task(
-            asyncio.to_thread(self.keep_stream, path + "/stream", ready, stop)
-        )
         advance_ms = []
-        try:
-            if not await asyncio.to_thread(ready.wait, 20):
-                if stream.done():
-                    await stream
-                raise TimeoutError("The hosted event stream did not open.")
+        async with self.listen(path):
             for day in range(1, 31):
                 await asyncio.sleep(interval)
                 started = perf_counter()
@@ -72,9 +82,6 @@ class HostedProbe:
                 if result["run"]["day"] != day:
                     raise ValueError(f"The hosted run did not advance to day {day}.")
             events = await self.finished_events(path)
-        finally:
-            stop.set()
-            await stream
         return events, advance_ms
 
     async def finished_events(self, path: str) -> list[StreamEvent]:

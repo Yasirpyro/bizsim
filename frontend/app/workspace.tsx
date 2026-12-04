@@ -1,25 +1,26 @@
 "use client";
 
 import {
-  ArrowDownLeft, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Box, ChevronRight,
-  Clock3, Coins, GitBranch, Layers3, LayoutGrid, List, MapPin, Package, Pause, Play, RotateCcw,
+  ArrowDownLeft, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Box, Check, ChevronRight,
+  Clock3, Coins, GitBranch, Layers3, LayoutGrid, List, MapPin, MessageSquare, Package, Pause, Play, RotateCcw,
   Settings2, Store, Wallet,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Brand } from "./brand";
 import DecisionEditor, { type Action, decisionLabels } from "./decision-editor";
 import { LanguageToggle, readLocale, useLanguage } from "./language";
+import MarketDecision, { cardCharacters } from "./market-decision";
 import RunReview from "./run-review";
 import { type Api, get, pkr, post, RequestError } from "./simulation-api";
 import { eventOwner, eventRoom, streamEventNames, type SceneEvent } from "../scene/stream-events";
 
 type Blueprint = Api["ProductBlueprint"] | Api["ServiceBlueprint"];
-type Day = { run: Api["RunState"]; ledger: Api["LedgerLine"][]; decisions?: Api["DecisionSaved"][] };
+type Day = Pick<Api["AdvanceResult"], "run" | "ledger" | "decision_records"> & { decisions?: Api["DecisionSaved"][] };
 const totalDays = 30;
-const coachCheckpoints = new Set([1, 5, 10, 15, 20, 25, 30]);
+const coachCheckpoints = new Set([7, 14, 21, 30]);
 const demoSeed = 2026;
 const currency = new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 });
 
@@ -97,19 +98,25 @@ export default function Workspace() {
   const [tab, setTab] = useState<"ledger" | "agents">("ledger");
   const [lite, setLite] = useState(false);
   const [autoplay, setAutoplay] = useState(false);
+  const [autoDefault, setAutoDefault] = useState(false);
   const [tour, setTour] = useState(false);
   const [room, setRoom] = useState<RoomName>();
   const [showDecision, setShowDecision] = useState(false);
   const [pending, setPending] = useState<Api["DecisionSaved"][]>([]);
+  const [pendingCard, setPendingCard] = useState<Api["DecisionCard"] | null>(null);
+  const [savedChoice, setSavedChoice] = useState<{ label: string; day: number }>();
   const [activity, setActivity] = useState<SceneEvent[]>([]);
   const [sceneIndex, setSceneIndex] = useState(0);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const cardRequestVersion = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    openDemo(controller.signal).then(({ blueprint, days, pending_decisions }) => {
+    openDemo(controller.signal).then(({ blueprint, days, pending_decisions, pending_card }) => {
       setBlueprint(blueprint);
       setHistory(days);
       setPending(pending_decisions);
+      setPendingCard(pending_card ?? null);
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not start the demo.");
     }).finally(() => {
@@ -120,8 +127,21 @@ export default function Workspace() {
 
   const current = history.at(-1)?.run;
   const runId = current?.id;
+  const refreshPendingCard = useEffectEvent((event: Api["DecisionRequired"], signal: AbortSignal) => {
+    if (busy || event.run_id !== runId || event.day !== (current?.day ?? -1) + 1) return;
+    // The stream replays history; a required card may already have an answer from another workspace.
+    const version = ++cardRequestVersion.current;
+    void get<Api["RunChoices"]>(`/runs/${event.run_id}/choices`, signal).then((result) => {
+      if (version !== cardRequestVersion.current || signal.aborted) return;
+      setPendingCard(result.pending_card ?? null);
+      if (result.pending_card && !autoDefault) setAutoplay(false);
+    }).catch(() => {
+      // The next advance also reads the authoritative outstanding card.
+    });
+  });
   useEffect(() => {
     if (!runId) return;
+    const controller = new AbortController();
     const stream = new EventSource(`/api/runs/${runId}/stream`);
     for (const name of streamEventNames) {
       stream.addEventListener(name, (message: MessageEvent<string>) => {
@@ -132,10 +152,18 @@ export default function Workspace() {
         if (event.type === "engine_applied") {
           setHistory((days) => days.length === event.day ? [...days, { run: event.run, ledger: event.ledger }] : days);
         }
+        if (event.type === "decision_required") refreshPendingCard(event, controller.signal);
+        if (event.type === "decision_applied") {
+          cardRequestVersion.current += 1;
+          setPendingCard((card) => card?.id === event.decision.card_id ? null : card);
+        }
       });
     }
-    return () => stream.close();
+    return () => { controller.abort(); stream.close(); };
   }, [runId]);
+  useEffect(() => {
+    if (savedChoice && !busy) nextButton.current?.focus();
+  }, [savedChoice, busy]);
   useEffect(() => {
     if (sceneIndex >= activity.length - 1) return;
     const timer = window.setTimeout(() => setSceneIndex((index) => index + 1), 850);
@@ -147,14 +175,31 @@ export default function Workspace() {
   const service = blueprint?.model === "service";
   const done = current?.day === totalDays;
   const nextDay = current ? Math.min(current.day + 1, totalDays) : 1;
+  const activeCard = pendingCard?.day === nextDay && !done ? pendingCard : null;
   const visibleActivity = activity.filter((event) => selected === undefined || event.day === selected);
-  const reviewing = active && active.run.day === current?.day && active.ledger.length > 0
-    && (coachCheckpoints.has(active.run.day) || Boolean(active.decisions?.length))
-    && !visibleActivity.some((event) => event.type === "agent_message"
-      && event.agent === "coach" && event.day === active.run.day);
   const latestActivity = visibleActivity.at(-1);
   const sceneEvent = selected === undefined ? activity[sceneIndex] : latestActivity;
   const completedDecisions = history.flatMap((day) => day.decisions ?? []);
+  const cards = new Map<string, Api["DecisionCard"]>();
+  const cardRecords = new Map(history.flatMap((day) => day.decision_records ?? []).map((record) => [record.card_id, record]));
+  for (const event of activity) {
+    if (event.type === "decision_required") cards.set(event.card.id, event.card);
+    if (event.type === "decision_applied" && event.day <= (current?.day ?? 0)) {
+      cardRecords.set(event.decision.card_id, event.decision);
+    }
+  }
+  const completedCards = [...cardRecords.values()].sort((first, second) => first.day - second.day);
+  const markedDays = new Set(completedCards.map((record) => record.day));
+  const selectedCards = completedCards.filter((record) => record.day === selected);
+  const coachMessages = new Set(visibleActivity.flatMap((event) => event.type === "agent_message"
+    && event.agent === "coach" && event.day === active?.run.day ? [event.call_id] : []));
+  const completedCoachTools = visibleActivity.filter((event): event is Api["ToolCalled"] => event.type === "tool_called"
+    && event.agent === "coach" && coachMessages.has(event.call_id));
+  const completedReviews = new Set(completedCoachTools.filter((event) => event.tool === "get_decision_result").map((event) => event.call_id));
+  const reviewing = active && active.run.day === current?.day && (
+    (coachCheckpoints.has(active.run.day) && !completedCoachTools.some((event) => event.tool === "get_day_summary"))
+    || completedCards.filter((record) => record.day === active.run.day).length > completedReviews.size
+  );
 
   function inspectRoom(nextRoom: RoomName) {
     setTour(false);
@@ -162,15 +207,18 @@ export default function Workspace() {
   }
 
   async function restart() {
+    cardRequestVersion.current += 1;
     setAutoplay(false);
     setBusy(true);
     setError("");
     try {
-      const { blueprint, days } = await openDemo(undefined, true);
+      const { blueprint, days, pending_card } = await openDemo(undefined, true);
       setBlueprint(blueprint);
       setHistory(days);
       selectDay(undefined);
       setPending([]);
+      setPendingCard(pending_card ?? null);
+      setSavedChoice(undefined);
       setActivity([]);
       setSceneIndex(0);
       setShowDecision(false);
@@ -181,21 +229,30 @@ export default function Workspace() {
     }
   }
 
-  async function next() {
-    if (!current || done) return;
+  async function next(useDefault = false) {
+    if (!current || done || busy || (activeCard && !useDefault)) return;
+    cardRequestVersion.current += 1;
     setBusy(true);
     setError("");
     try {
       const result = await post<Api["AdvanceResult"]>(
-        `/runs/${current.id}/advance`, { expected_day: current.day, auto_default: false } satisfies Api["AdvanceRequest"],
+        `/runs/${current.id}/advance`, { expected_day: current.day, auto_default: useDefault } satisfies Api["AdvanceRequest"],
       );
+      setPendingCard(result.pending_card ?? null);
+      if (result.run.day === current.day) {
+        setAutoplay(false);
+        selectDay(undefined);
+        setShowDecision(false);
+        return;
+      }
       setHistory((days) => {
-        const updated = { run: result.run, ledger: result.ledger, decisions: result.decisions };
+        const updated = { run: result.run, ledger: result.ledger, decisions: result.decisions, decision_records: result.decision_records };
         if (days.length === result.run.day) return [...days, updated];
         return days.map((item) => item.run.day === result.run.day ? updated : item);
       });
       selectDay(undefined);
       setPending([]);
+      setSavedChoice(undefined);
       setShowDecision(false);
     } catch (reason) {
       setAutoplay(false);
@@ -205,12 +262,37 @@ export default function Workspace() {
     }
   }
 
-  const advanceOnTimer = useEffectEvent(next);
+  const advanceOnTimer = useEffectEvent(() => next(autoDefault));
   useEffect(() => {
-    if (!autoplay || busy || done || !current || showDecision) return;
+    if (!autoplay || busy || done || !current || showDecision || (activeCard && !autoDefault)) return;
     const timer = window.setTimeout(() => { void advanceOnTimer(); }, 2400);
     return () => window.clearTimeout(timer);
-  }, [autoplay, busy, current, done, showDecision]);
+  }, [activeCard, autoDefault, autoplay, busy, current, done, showDecision]);
+
+  async function saveCard(optionId: string) {
+    if (!current || !activeCard || busy) return;
+    cardRequestVersion.current += 1;
+    setBusy(true);
+    setAutoplay(false);
+    setError("");
+    try {
+      const answer = await post<Api["DecisionRecord"]>(`/runs/${current.id}/cards/answer`, {
+        card_id: activeCard.id,
+        option_id: optionId,
+      } satisfies Api["CardAnswer"]);
+      const option = activeCard.options.find((item) => item.id === answer.option_id);
+      setSavedChoice({ label: option?.label ?? answer.option_id, day: answer.day });
+      setPendingCard(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save the choice.");
+      if (reason instanceof RequestError && reason.status === 409) {
+        const choices = await get<Api["RunChoices"]>(`/runs/${current.id}/choices`).catch(() => undefined);
+        if (choices) setPendingCard(choices.pending_card ?? null);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function saveDecision(action: Action) {
     if (!current || done || busy) return;
@@ -261,19 +343,33 @@ export default function Workspace() {
               <h1>{tr(blueprint?.name ?? "Karachi Clothing Studio")}</h1>
               <p><MapPin size={15} /> {tr(blueprint?.location ?? "Karachi, Pakistan")} <span aria-hidden="true">·</span> {tr(service ? "Service business" : "Product business")}</p>
             </div>
-            <div className="run-actions">
-              <button type="button" className="quiet-button" aria-pressed={autoplay && !done} disabled={done || !current}
-                onClick={() => { setAutoplay(!autoplay); if (!autoplay) setTour(true); selectDay(undefined); }}>
-                {autoplay && !done ? <Pause size={15} /> : <Play size={15} />}
-                {tr(autoplay && !done ? "Pause run" : "Run live")}
-              </button>
-              <button type="button" className="primary next-button" disabled={busy || done || !current} onClick={next}>
-                {tr(done ? "Run complete" : busy ? "Working…" : "Simulate day {day}", { day: nextDay })}
-                <ArrowRight className="next-arrow" size={17} />
-              </button>
+            <div className="run-controls">
+              <div className="run-actions">
+                <button type="button" className="quiet-button" aria-pressed={autoplay && !done}
+                  disabled={done || !current || Boolean(activeCard && !autoDefault && !autoplay)}
+                  onClick={() => { setAutoplay(!autoplay); if (!autoplay) setTour(true); selectDay(undefined); }}>
+                  {autoplay && !done ? <Pause size={15} /> : <Play size={15} />}
+                  {tr(autoplay && !done ? "Pause run" : "Run live")}
+                </button>
+                <button ref={nextButton} type="button" className="primary next-button" disabled={busy || done || !current || Boolean(activeCard)}
+                  onClick={() => void next()}>
+                  {tr(done ? "Run complete" : busy ? "Working…" : activeCard ? "Choose an option" : "Simulate day {day}", { day: nextDay })}
+                  <ArrowRight className="next-arrow" size={17} />
+                </button>
+              </div>
+              <label className="autoplay-defaults">
+                <input type="checkbox" checked={autoDefault} disabled={done || !current}
+                  onChange={(event) => setAutoDefault(event.currentTarget.checked)} />
+                {tr("Auto-play with defaults")}
+              </label>
             </div>
           </div>
-          {error && <div className="error-state" role="alert">{error}{!current && <button className="quiet-button" type="button" onClick={restart} disabled={busy}>Retry</button>}</div>}
+          {error && <div className="error-state" role="alert">{tr(error)}{!current && <button className="quiet-button" type="button" onClick={restart} disabled={busy}>Retry</button>}</div>}
+          {activeCard && <MarketDecision key={activeCard.id} card={activeCard} busy={busy} save={saveCard} />}
+          {savedChoice?.day === nextDay && !done && <p className="saved-market-choice" role="status">
+            <Check size={15} aria-hidden="true" />
+            {tr("{choice} saved for day {day}.", { choice: tr(savedChoice.label), day: savedChoice.day })}
+          </p>}
           <section className="metrics" aria-label="Run balances">
             <Metric icon={<Wallet size={17} />} label="Cash on hand" value={position && pkr(position.cash_pkr)} detail="Available balance" color="amber" />
             <Metric icon={<ArrowUpRight size={17} />} label="Revenue" value={position && pkr(position.revenue_pkr)} detail="Total recognised sales" color="blue" />
@@ -352,23 +448,37 @@ export default function Workspace() {
             <section className="panel timeline-panel" id="timeline" aria-labelledby="timeline-title">
               <div className="panel-heading">
                 <div><h2 id="timeline-title">{tr("Run timeline")}</h2><p>{current ? tr("{day} of {total} days simulated", { day: current.day, total: totalDays }) : "Waiting for the run to start"}</p></div>
-                <button type="button" className="quiet-button" aria-expanded={showDecision} disabled={!current || busy || done}
+                <button type="button" className="quiet-button" aria-expanded={showDecision} disabled={!current || busy || done || Boolean(activeCard)}
                   onClick={() => { setAutoplay(false); setShowDecision(!showDecision); }}>
                   <Settings2 size={15} /> {tr("Decision")}
                 </button>
               </div>
-              <div className="day-track" role="group" aria-label="Day snapshots">
+              <div className="day-track" role="group" aria-label={tr("Day snapshots")}>
                 {Array.from({ length: totalDays }, (_, index) => {
                   const day = index + 1;
                   const completed = day <= (current?.day ?? 0);
-                  return <button key={day} type="button" title={`Day ${day}`} aria-label={`Day ${day}`} disabled={!completed}
+                  const marked = markedDays.has(day);
+                  const dayLabel = tr(marked ? "Day {day} · Decision recorded" : "Day {day}", { day });
+                  return <button key={day} type="button" title={dayLabel} aria-label={dayLabel} disabled={!completed}
                     aria-pressed={completed && active?.run.day === day}
-                    className={completed ? "day-segment complete" : "day-segment"} onClick={() => selectDay(day)}>
+                    className={`day-segment${completed ? " complete" : ""}${marked ? " has-card" : ""}`} onClick={() => selectDay(day)}>
                     <span aria-hidden="true">{day}</span>
+                    {marked && <MessageSquare size={12} className="timeline-card-marker" aria-hidden="true" />}
                   </button>;
                 })}
               </div>
               <div className="track-labels" aria-hidden="true"><span>Day 1</span><span>Day 10</span><span>Day 20</span><span>Day 30</span></div>
+              {selectedCards.map((record) => {
+                const card = cards.get(record.card_id);
+                const option = card?.options.find((item) => item.id === record.option_id);
+                return <div className="decision-timeline-detail" key={record.card_id}>
+                  <strong>{tr("{choice} · {source}", {
+                    choice: tr(option?.label ?? "Decision recorded"),
+                    source: tr(record.source === "auto_default" ? "Auto-play default" : "Your choice"),
+                  })}</strong>
+                  {card && <p dir="auto">{tr(card.dialogue)}</p>}
+                </div>;
+              })}
               {pending.length > 0 && <ul className="decision-list" aria-live="polite">
                 {pending.map(({ id, day, action }) => <li key={id}>{action.kind === "set_marketing" && action.channel === "paid_ads"
                   ? tr("Day {day} paid ads budget saved · {amount}", { day, amount: pkr(action.spend_pkr) })
@@ -376,7 +486,8 @@ export default function Workspace() {
               </ul>}
               {showDecision && blueprint && current && <DecisionEditor key={current.day} blueprint={blueprint} run={current} busy={busy} save={saveDecision} />}
             </section>
-            {current && blueprint && <RunReview key={current.id} run={current} blueprint={blueprint} decisions={completedDecisions} />}
+            {current && blueprint && <RunReview key={current.id} run={current} blueprint={blueprint}
+              decisions={completedDecisions} cardRecords={completedCards} cards={cards} />}
           </div>
         </div>
       </main>
@@ -402,7 +513,7 @@ function describeAgent(event: SceneEvent, tr: ReturnType<typeof useLanguage>["tr
     case "fallback_used": return tr("Scripted fallback · {reason}", { reason: tr(event.reason) });
     case "engine_applied": return tr("Ledger updated");
     case "day_advanced": return tr("Day {day} simulated", { day: event.day });
-    case "decision_required": return tr(event.card.dialogue);
+    case "decision_required": return tr("{character} · {dialogue}", { character: tr(cardCharacters[event.card.character]), dialogue: tr(event.card.dialogue) });
     case "decision_applied": return tr("Decision recorded") + " · " + event.decision.option_id;
     case "report_progress": return tr("Report") + " · " + tr(event.stage) + " · " + event.percent + "%";
     case "error": return tr(event.error.message);

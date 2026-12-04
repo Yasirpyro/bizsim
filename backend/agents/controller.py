@@ -10,8 +10,18 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ValidationError
 
+from backend.agents.coach_review import ProposedReview, fallback_review, make_claim, validate_review
+from backend.agents.coach_tools import Review
 from backend.agents.transport import client_for_call, generate, generation_config
-from backend.schemas.models import Agent, CitedClaim, LedgerCitation, LedgerLine, RunState
+from backend.schemas.models import (
+    Agent,
+    CitedClaim,
+    Claim,
+    LedgerCitation,
+    LedgerLine,
+    Locale,
+    RunState,
+)
 from backend.schemas.stream import (
     AgentCallStarted,
     AgentMessage,
@@ -24,6 +34,7 @@ from backend.schemas.stream import (
 PROMPTS = Path(__file__).with_name("prompts")
 DEMAND = {"steady": 10_000, "increased": 11_500, "decreased": 8_500}
 CHECKPOINTS = {1, 5, 10, 15, 20, 25, 30}
+COACH_CHECKPOINTS = {7, 14, 21, 30}
 CALL_TIMEOUT_SECONDS = 6
 CACHE_LIMIT = 256
 _result_cache: OrderedDict[str, str] = OrderedDict()
@@ -53,7 +64,15 @@ class AgentCall:
         self.latency_ms = 0
 
     async def ask[T: BaseModel](
-        self, schema: type[T], tool: str, data: dict[str, object], validate: Callable[[T], None]
+        self,
+        schema: type[T],
+        tool: str,
+        data: dict[str, object],
+        validate: Callable[[T], None],
+        *,
+        record_tool: bool = True,
+        system_instruction: str | None = None,
+        output_token_limit: int | None = None,
     ) -> T | None:
         fast = getenv("GEMINI_MODEL_FAST") or getenv("GEMINI_MODEL_ID")
         fallback = getenv("GEMINI_MODEL_FALLBACK")
@@ -65,7 +84,7 @@ class AgentCall:
         models = [fast]
         if fallback and fallback != fast:
             models.append(fallback)
-        prompt = (PROMPTS / f"{self.agent}.md").read_text(encoding="utf-8")
+        prompt = system_instruction or (PROMPTS / f"{self.agent}.md").read_text(encoding="utf-8")
         state_json = json.dumps(data, sort_keys=True, separators=(",", ":"))
         cache_key = hashlib.sha256(
             (vertex_project + fast + prompt + schema.__name__ + state_json).encode()
@@ -75,7 +94,8 @@ class AgentCall:
             proposal = schema.model_validate_json(cached)
             validate(proposal)
             _result_cache.move_to_end(cache_key)
-            self.tool_event(tool, data, cached=True)
+            if record_tool:
+                self.tool_event(tool, data, cached=True)
             self.runs.emit(
                 self.state.id,
                 lambda sequence: ValidationResult(
@@ -93,7 +113,8 @@ class AgentCall:
                 ),
             )
             return proposal
-        self.tool_event(tool, data)
+        if record_tool:
+            self.tool_event(tool, data)
         async with client_for_call(key) as owner:
             for index, model in enumerate(models):
                 attempt: Literal[1, 2] = 1 if index == 0 else 2
@@ -117,11 +138,14 @@ class AgentCall:
                     instruction = state_json
                     if attempt == 2:
                         instruction += "\nUse only supplied facts and the required output schema."
+                    config = generation_config(model, schema.model_json_schema(), prompt)
+                    if output_token_limit is not None:
+                        config.max_output_tokens = output_token_limit
                     result = await generate(
                         owner,
                         model,
                         instruction,
-                        generation_config(model, schema.model_json_schema(), prompt),
+                        config,
                         timeout_seconds=CALL_TIMEOUT_SECONDS,
                     )
                     measured.update(
@@ -189,8 +213,16 @@ class AgentCall:
         self.fallback("Gemini was unavailable or returned an invalid result.", attempt=self.attempt)
         return None
 
-    def tool_event(self, tool: str, data: dict[str, object], *, cached: bool = False) -> None:
+    def tool_event[T](
+        self,
+        tool: str,
+        data: dict[str, T],
+        *,
+        cached: bool = False,
+        arguments: str | None = None,
+    ) -> None:
         summary = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+        arguments = arguments or f"day={data.get('day', self.day)}"
         self.runs.emit(
             self.state.id,
             lambda index: ToolCalled(
@@ -202,7 +234,7 @@ class AgentCall:
                 attempt=self.attempt,
                 type="tool_called",
                 tool=tool,
-                input_summary=f"{tool}(day={data.get('day', self.day)})",
+                input_summary=f"{tool}({arguments})",
                 result_summary=("Cached validated proposal. " if cached else "") + summary[:1600],
             ),
         )
@@ -222,7 +254,7 @@ class AgentCall:
             ),
         )
 
-    def message(self, summary: str, claims: list[CitedClaim]) -> None:
+    def message(self, summary: str, claims: list[Claim] | list[CitedClaim]) -> None:
         self.runs.emit(
             self.state.id,
             lambda index: AgentMessage(
@@ -277,25 +309,34 @@ def coach_claim(proposal: CoachProposal, ledger: list[LedgerLine]) -> CitedClaim
     return CitedClaim(text=text, citations=[LedgerCitation(kind="ledger", entry_id=entry.id)])
 
 
-async def coach(runs: EventPublisher, state: RunState, ledger: list[LedgerLine]) -> None:
-    if not ledger:
-        return
+async def coach(
+    runs: EventPublisher,
+    state: RunState,
+    ledger: list[LedgerLine],
+    review: Review,
+    locale: Locale = "en",
+) -> None:
     call = AgentCall(runs, state, state.day, "coach")
+    for tool in review.tools:
+        call.tool_event(tool.name, tool.metrics, arguments=tool.arguments)
 
-    def validate(proposal: CoachProposal) -> None:
-        coach_claim(proposal, ledger)
+    def validate(proposal: ProposedReview) -> None:
+        validate_review(proposal, review)
 
     result = await call.ask(
-        CoachProposal,
-        "get_ledger",
+        ProposedReview,
+        review.tools[0].name,
         {
             "day": state.day,
-            "ledger": [line.model_dump(mode="json") for line in ledger],
+            "mode": "decision" if review.selected else "weekly",
+            "metrics": review.metrics,
+            "focuses": review.focuses,
+            "preferred_focus": review.preferred_focus,
         },
         validate,
+        record_tool=False,
     )
     if result is None:
-        item = max(ledger, key=lambda line: abs(line.cash_change_pkr))
-        result = CoachProposal(entry_id=item.id, takeaway="activity")
-    claim = coach_claim(result, ledger)
+        result = fallback_review(review)
+    claim = make_claim(result, review, state.day, str(call.call_id), ledger, locale)
     call.message(claim.text, [claim])

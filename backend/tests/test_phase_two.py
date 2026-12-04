@@ -15,7 +15,7 @@ class PhaseTwoTests(unittest.TestCase):
         cash = run.position.cash_pkr
         for day in range(30):
             with store.reserve(run.id, day):
-                result = store.advance(run.id, day)
+                result = store.advance(run.id, day, auto_default=True)
             position = result.run.position
             self.assertEqual(result.run.day, day + 1)
             cash += sum(line.cash_change_pkr for line in result.ledger)
@@ -25,10 +25,10 @@ class PhaseTwoTests(unittest.TestCase):
                 position.revenue_pkr - position.cogs_pkr - position.opex_pkr,
             )
             self.assertGreaterEqual(position.receivables_pkr, 0)
-        events = store.events(run.id, 57)
+        events = store.events(run.id, 73)
         self.assertEqual(
             [(event.id, event.type) for event in events],
-            [(58, "day_advanced"), (59, "engine_applied"), (60, "day_advanced")],
+            [(74, "day_advanced"), (75, "engine_applied"), (76, "day_advanced")],
         )
 
     def test_coach_checks_citation_and_cash_direction(self) -> None:

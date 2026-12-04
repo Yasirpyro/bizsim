@@ -122,7 +122,7 @@ export default function Onboarding() {
         </button>
         {question && <p role="status">{question}</p>}
       </form>
-      {blueprint && <BlueprintEditor initial={blueprint} onStart={(saved) => {
+      {blueprint && <BlueprintEditor initial={blueprint} focusOnMount onStart={(saved) => {
         sessionStorage.removeItem("bizsim-run:idea");
         sessionStorage.setItem("bizsim-blueprint", JSON.stringify(saved.blueprint));
         sessionStorage.setItem("bizsim-blueprint-id", saved.id);

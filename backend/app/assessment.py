@@ -7,6 +7,7 @@ from threading import Lock
 
 from backend.app.product_runs import SimulationRun
 from backend.engine import product, service
+from backend.engine.idea_assumptions import idea_profile
 from backend.engine.product import RuleViolation
 from backend.engine.risk import component, histogram, percentile, runway, sustained_payback
 from backend.scenarios.config import PRODUCT, SERVICE, ProductScenario, ServiceScenario
@@ -373,4 +374,7 @@ def report(source: SimulationRun) -> Report:
         alternatives=alternatives,
         lessons=lessons,
         stress=tested,
+        assumptions_used=source.blueprint.assumption_items
+        if idea_profile(source.blueprint)
+        else [],
     )

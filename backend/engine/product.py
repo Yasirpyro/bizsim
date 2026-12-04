@@ -287,7 +287,8 @@ def sell(
     demand_bps: int,
 ) -> ReturnCase | None:
     demand = demand_bps
-    delay = scenario.courier_delay_days + scenario.extra_payment_delay_days
+    baseline_delay = assumption(blueprint, "courier_delay_days", scenario.courier_delay_days, 1, 30)
+    delay = baseline_delay + scenario.extra_payment_delay_days
     for event in scenario.events:
         if event.day == ledger.day:
             demand = demand * event.demand_bps // BPS
@@ -388,4 +389,5 @@ def resolve_return(
         title, cash=cash - fee, revenue=returned.price_pkr, cogs=operations.costs[sku], opex=fee
     )
     if returned.cod and returned.price_pkr:
-        receivables.append(Settlement(ledger.day + scenario.courier_delay_days, returned.price_pkr))
+        delay = assumption(blueprint, "courier_delay_days", scenario.courier_delay_days, 1, 30)
+        receivables.append(Settlement(ledger.day + delay, returned.price_pkr))

@@ -42,7 +42,7 @@ class LogExportTests(unittest.TestCase):
         run = store.create(RunRequest(blueprint_id=saved.id, seed=2026))
         for day in range(30):
             with store.reserve(run.id, day):
-                store.advance(run.id, day)
+                store.advance(run.id, day, auto_default=True)
         card = DecisionCard(
             id=uuid4(),
             event_id=uuid4(),
@@ -176,12 +176,12 @@ class LogExportTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         exported = response.json()
         self.assertIn("attachment;", response.headers["Content-Disposition"])
-        self.assertEqual([event["id"] for event in exported], list(range(1, 70)))
+        self.assertEqual([event["id"] for event in exported], list(range(1, 86)))
         counts = Counter(event["type"] for event in exported)
         self.assertEqual(counts["engine_applied"], 30)
         self.assertEqual(counts["day_advanced"], 30)
-        self.assertEqual(counts["decision_required"], 1)
-        self.assertEqual(counts["decision_applied"], 1)
+        self.assertEqual(counts["decision_required"], 9)
+        self.assertEqual(counts["decision_applied"], 9)
         self.assertEqual(counts["report_progress"], 1)
         self.assertEqual(exported[-5]["result_summary"], "Read 4 recorded entries.")
         self.assertTrue(exported[-4]["late"])

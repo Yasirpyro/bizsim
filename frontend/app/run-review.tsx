@@ -2,10 +2,12 @@
 
 import { ArrowRight, GitBranch, Printer } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { AssumptionsUsed } from "./assumption-fields";
 import type { Blueprint } from "./blueprint-editor";
 import { DecisionFields, type Action, decisionLabels } from "./decision-editor";
 import { type Api, get, pkr, post } from "./simulation-api";
 import { useLanguage } from "./language";
+import { cardCharacters, previewCash } from "./market-decision";
 import "./run-review.css";
 
 type Position = Api["RunState"]["position"];
@@ -31,32 +33,41 @@ function signed(value: number, monetary = true) {
   return `${value < 0 ? "−" : value > 0 ? "+" : ""}${monetary ? pkr(Math.abs(value)) : Math.abs(value)}`;
 }
 
-export default function RunReview({ run, decisions, blueprint }: {
+export default function RunReview({ run, decisions, blueprint, cardRecords, cards }: {
   run: Api["RunState"]; decisions: Api["DecisionSaved"][]; blueprint: Blueprint;
+  cardRecords: Api["DecisionRecord"][]; cards: ReadonlyMap<string, Api["DecisionCard"]>;
 }) {
   const { tr } = useLanguage();
   const [decisionId, selectDecision] = useState("");
   const [budget, setBudget] = useState("");
   const [edit, setEdit] = useState<{ id: string; action: Action }>();
+  const [cardAlternative, setCardAlternative] = useState<{ cardId: string; optionId: string }>();
   const [comparison, setComparison] = useState<Api["CompareResult"]>();
   const [report, setReport] = useState<Api["Report"]>();
   const [working, setWorking] = useState<"replay" | "report">();
   const [error, setError] = useState("");
-  const selection = decisions.find((decision) => decision.id === decisionId) ?? decisions.at(-1);
-  const baseline = selection?.action.kind === "set_marketing" ? selection.action : undefined;
+  const replayChoices = [
+    ...decisions.map((decision) => ({ kind: "action" as const, ...decision })),
+    ...cardRecords.map((record) => ({ kind: "card" as const, id: record.card_id, day: record.day, record })),
+  ].sort((first, second) => first.day - second.day);
+  const selection = replayChoices.find((choice) => choice.id === decisionId) ?? replayChoices.at(-1);
+  const baseline = selection?.kind === "action" && selection.action.kind === "set_marketing" ? selection.action : undefined;
   const editAction = edit?.id === selection?.id ? edit?.action : undefined;
+  const selectedCard = selection?.kind === "card" ? cards.get(selection.id) : undefined;
+  const alternativeOption = cardAlternative?.cardId === selectedCard?.id
+    ? selectedCard?.options.find((option) => option.id === cardAlternative?.optionId) : undefined;
 
   async function replay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selection || working) return;
+    if (!selection || working || (selection.kind === "card" && !selectedCard)) return;
     setWorking("replay");
     setError("");
     setComparison(undefined);
     try {
-      const alternative = baseline && budget.trim() !== "" ? { ...baseline, spend_pkr: Number(budget) } : editAction ?? null;
-      const branch = await post<Api["ReplayResult"]>(`/runs/${run.id}/replay`, {
-        decision_id: selection.id, alternative,
-      } satisfies Api["ReplayRequest"]);
+      const request = selection.kind === "card"
+        ? { decision_id: selection.id, alternative_option_id: alternativeOption?.id ?? null }
+        : { decision_id: selection.id, alternative: baseline && budget.trim() !== "" ? { ...baseline, spend_pkr: Number(budget) } : editAction ?? null };
+      const branch = await post<Api["ReplayResult"]>(`/runs/${run.id}/replay`, request satisfies Api["ReplayRequest"]);
       const result = await get<Api["CompareResult"]>(`/runs/${run.id}/compare?branch_id=${branch.branch.id}`);
       setComparison(result);
     } catch (reason) {
@@ -86,18 +97,43 @@ export default function RunReview({ run, decisions, blueprint }: {
       </div>
       {selection ? <form className="replay-controls" onSubmit={replay}>
         <label>{tr("Past decision")}
-          <select value={selection.id} onChange={(event) => { selectDecision(event.target.value); setBudget(""); setEdit(undefined); }}>
-            {decisions.map((decision) => <option key={decision.id} value={decision.id}>
-              {tr("Day {day}", { day: decision.day })} · {decision.action.kind === "set_marketing"
-                ? pkr(decision.action.spend_pkr) + " " + tr("Advertising") : tr(decisionLabels[decision.action.kind])}
-            </option>)}
+          <select value={selection.id} onChange={(event) => {
+            selectDecision(event.target.value);
+            setCardAlternative(undefined);
+            setBudget("");
+            setEdit(undefined);
+            setComparison(undefined);
+          }}>
+            {replayChoices.map((choice) => {
+              let label;
+              if (choice.kind === "card") {
+                const card = cards.get(choice.id);
+                const option = card?.options.find((item) => item.id === choice.record.option_id);
+                label = card ? `${tr(cardCharacters[card.character])} · ${tr(option?.label ?? "Decision recorded")}` : tr("Decision recorded");
+              } else {
+                label = choice.action.kind === "set_marketing"
+                  ? pkr(choice.action.spend_pkr) + " " + tr("Advertising") : tr(decisionLabels[choice.action.kind]);
+              }
+              return <option key={choice.id} value={choice.id}>{tr("Day {day}", { day: choice.day })} · {label}</option>;
+            })}
           </select>
         </label>
+        {selection.kind === "card" && <label>{tr("Alternative choice")}
+          <select value={alternativeOption?.id ?? ""} disabled={!selectedCard}
+            onChange={(event) => setCardAlternative({ cardId: selection.id, optionId: event.target.value })}>
+            <option value="">{tr(selectedCard ? "Repeat original choice" : "Loading decision options…")}</option>
+            {selectedCard?.options.filter((option) => option.id !== selection.record.option_id).map((option) =>
+              <option key={option.id} value={option.id}>{tr(option.label)}</option>)}
+          </select>
+          {alternativeOption && <small className="replay-cash-preview">
+            {tr("7-day cash impact")} <bdi>{previewCash(alternativeOption.preview.cash_impact_pkr)}</bdi>
+          </small>}
+        </label>}
         {baseline && <label>{tr("Alternative budget (PKR)")}
           <input type="number" min="0" step="1" value={budget} onChange={(event) => setBudget(event.target.value)}
             placeholder={tr("Leave blank to repeat")} />
         </label>}
-        {!baseline && <button type="button" className="quiet-button" aria-expanded={Boolean(editAction)}
+        {selection.kind === "action" && !baseline && <button type="button" className="quiet-button" aria-expanded={Boolean(editAction)}
           onClick={() => setEdit(editAction ? undefined : { id: selection.id, action: selection.action })}>
           {tr(editAction ? "Repeat original choice" : "Edit alternative")}
         </button>}
@@ -105,7 +141,7 @@ export default function RunReview({ run, decisions, blueprint }: {
           <DecisionFields action={editAction} blueprint={blueprint} day={selection.day}
             update={(action) => setEdit({ id: selection.id, action })} />
         </div>}
-        <button type="submit" className="primary" disabled={Boolean(working)}>
+        <button type="submit" className="primary" disabled={Boolean(working) || (selection.kind === "card" && !selectedCard)}>
           {tr(working === "replay" ? "Replaying…" : "Compare runs")}<ArrowRight size={15} />
         </button>
       </form> : <p className="review-empty">{tr("Save a decision and simulate its day to unlock replay.")}</p>}
@@ -199,6 +235,7 @@ function ReportContent({ report }: { report: Api["Report"] }) {
         ["Highest-profit decision day", report.best_decisions], ["Lowest-profit decision day", report.worst_decisions],
       ] as const).map(([title, claims]) => claims.length > 0 && <section key={title}><h3>{tr(title)}</h3><ClaimList claims={claims} /></section>)}
     </div>
+    {Boolean(report.assumptions_used?.length) && <AssumptionsUsed items={report.assumptions_used ?? []} />}
   </div>;
 }
 

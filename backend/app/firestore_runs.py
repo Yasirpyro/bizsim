@@ -12,8 +12,15 @@ from pydantic import TypeAdapter
 
 from backend.app.product_runs import SimulationRun, SimulationRuns, Snapshot, UnknownResource
 from backend.engine import product, service
+from backend.engine.decision_events import DeckEvent
 from backend.engine.product import RuleViolation
-from backend.schemas.models import Blueprint, DecisionSaved, LedgerLine
+from backend.schemas.models import (
+    Blueprint,
+    DecisionCard,
+    DecisionRecord,
+    DecisionSaved,
+    LedgerLine,
+)
 from backend.schemas.stream import StreamEvent
 
 PART_SIZE = 480_000
@@ -24,6 +31,9 @@ service_snapshots = TypeAdapter(list[service.ServiceSnapshot])
 decisions_schema = TypeAdapter(list[DecisionSaved])
 ledger_schema = TypeAdapter(list[LedgerLine])
 event_schema = TypeAdapter(StreamEvent)
+deck_schema = TypeAdapter(list[DeckEvent])
+cards_schema = TypeAdapter(list[DecisionCard])
+records_schema = TypeAdapter(list[DecisionRecord])
 retry_aborted_read = Retry(
     predicate=if_exception_type(Aborted), initial=0.02, maximum=0.1, timeout=0.6
 )
@@ -40,6 +50,17 @@ def pack(run: SimulationRun) -> bytes:
         "demand_history": run.demand_history,
         "original_id": str(run.original_id) if run.original_id is not None else None,
         "divergence_day": run.divergence_day,
+        "recorded_replay": run.recorded_replay,
+        "locale": run.locale,
+        "deck": deck_schema.dump_python(run.deck, mode="json"),
+        "deck_locked": run.deck_locked,
+        "applied_events": deck_schema.dump_python(run.applied_events, mode="json"),
+        "decision_cards": cards_schema.dump_python(run.decision_cards, mode="json"),
+        "card_decisions": records_schema.dump_python(run.card_decisions, mode="json"),
+        "pending_card": run.pending_card.model_dump(mode="json") if run.pending_card else None,
+        "pending_answer": run.pending_answer.model_dump(mode="json")
+        if run.pending_answer
+        else None,
     }
     schema: TypeAdapter[Any] = (
         product_snapshots if run.blueprint.model == "product" else service_snapshots
@@ -68,6 +89,19 @@ def unpack(identifier: UUID, payload: bytes, state: dict[str, Any]) -> Simulatio
         demand_history=data["demand_history"],
         original_id=UUID(data["original_id"]) if data["original_id"] else None,
         divergence_day=data["divergence_day"],
+        recorded_replay=data.get("recorded_replay", False),
+        locale=data.get("locale", "en"),
+        deck=deck_schema.validate_python(data.get("deck", [])),
+        deck_locked=data.get("deck_locked", False),
+        applied_events=deck_schema.validate_python(data.get("applied_events", [])),
+        decision_cards=cards_schema.validate_python(data.get("decision_cards", [])),
+        card_decisions=records_schema.validate_python(data.get("card_decisions", [])),
+        pending_card=DecisionCard.model_validate(data["pending_card"])
+        if data.get("pending_card")
+        else None,
+        pending_answer=DecisionRecord.model_validate(data["pending_answer"])
+        if data.get("pending_answer")
+        else None,
         lease_id=UUID(state["lease_id"]) if state["lease_id"] else None,
         lease_until=state["lease_until"],
         event_count=state["event_count"],
@@ -83,6 +117,26 @@ class FirestoreRuns(SimulationRuns):
         self.client = firestore.Client(project=project, database=database)
         self.runs = self.client.collection("bizsim_runs")
         self.blueprints = self.client.collection("bizsim_blueprints")
+        self.decks = self.client.collection("bizsim_event_decks")
+
+    def saved_deck(self, key: str) -> list[DeckEvent] | None:
+        data = self.decks.document(key).get().to_dict()
+        return deck_schema.validate_python(data["events"]) if data is not None else None
+
+    def fix_deck(self, key: str, proposal: list[DeckEvent]) -> list[DeckEvent]:
+        ref = self.decks.document(key)
+
+        @firestore.transactional
+        def choose(transaction: firestore.Transaction) -> list[DeckEvent]:
+            data = ref.get(transaction=transaction).to_dict()
+            if data is not None:
+                return deck_schema.validate_python(data["events"])
+            transaction.create(ref, {"events": deck_schema.dump_python(proposal, mode="json")})
+            return proposal.copy()
+
+        return cast(
+            list[DeckEvent], retry_aborted_read(lambda: choose(self.client.transaction()))()
+        )
 
     def check_storage(self) -> None:
         self.runs.document("_health").get(timeout=4, retry=None)

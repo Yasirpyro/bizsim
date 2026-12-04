@@ -14,6 +14,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from backend.agents.background import background_agents
 from backend.agents.controller import world
 from backend.agents.transport import client_pool
+from backend.agents.world_deck import world_decks
 from backend.app import assessment
 from backend.app.choices import choices
 from backend.app.firestore_runs import FirestoreRuns
@@ -31,6 +32,7 @@ from backend.schemas.models import (
     CardAnswer,
     ClarifyRequest,
     CompareResult,
+    DecisionRecord,
     DecisionRequest,
     DecisionSaved,
     IdeaRequest,
@@ -79,6 +81,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
+            await world_decks.stop()
             await background_agents.stop()
 
 
@@ -170,6 +173,7 @@ def update_blueprint(id: UUID, body: Blueprint) -> BlueprintSaved:
 async def create_run(body: RunRequest) -> RunState:
     state = await asyncio.to_thread(product_runs.create, body)
     snapshot = await asyncio.to_thread(product_runs.capture, state.id)
+    world_decks.start(product_runs, snapshot)
     background_agents.start(product_runs, snapshot)
     return state
 
@@ -189,13 +193,31 @@ def record_decision(id: UUID, body: DecisionRequest) -> DecisionSaved:
     return product_runs.decide(id, body)
 
 
+@app.post("/runs/{id}/cards/answer", status_code=201)
+def answer_card(id: UUID, body: CardAnswer) -> DecisionRecord:
+    return product_runs.answer_card(id, body)
+
+
 @app.post("/runs/{id}/advance", responses={409: {"model": ApiError}})
 async def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
     with product_runs.reserve(id, body.expected_day):
-        demand = background_agents.demand(id, body.expected_day + 1)
-        result = await asyncio.to_thread(product_runs.advance, id, body.expected_day, demand)
-    snapshot = await asyncio.to_thread(product_runs.capture, id)
-    background_agents.after_advance(product_runs, snapshot, decision=bool(result.decisions))
+        day = body.expected_day + 1
+        demand = background_agents.demand(id, day, consume=False)
+        result = await asyncio.to_thread(
+            product_runs.advance,
+            id,
+            body.expected_day,
+            demand,
+            auto_default=body.auto_default,
+        )
+    if result.run.day == day:
+        background_agents.demand(id, day)
+        snapshot = await asyncio.to_thread(product_runs.capture, id)
+        background_agents.after_advance(
+            product_runs,
+            snapshot,
+            decision=bool(result.decisions or result.decision_records),
+        )
     return result
 
 

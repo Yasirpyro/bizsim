@@ -31,7 +31,7 @@ class ReplayAssessmentTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         for day in range(days):
-            store.advance(run.id, day, 8500 if day == 2 else 10_000)
+            store.advance(run.id, day, 8500 if day == 2 else 10_000, auto_default=True)
         return store, store.capture(run.id), decision
 
     async def test_unchanged_replay_is_exact_for_both_models(self) -> None:

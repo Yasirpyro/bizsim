@@ -589,6 +589,66 @@
         }
       }
     },
+    "/runs/{id}/cards/answer": {
+      "post": {
+        "summary": "Answer Card",
+        "operationId": "answer_card_runs__id__cards_answer_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRecord"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{id}/advance": {
       "post": {
         "summary": "Advance Run",
@@ -1405,6 +1465,27 @@
           "blueprint"
         ],
         "title": "BlueprintSaved"
+      },
+      "CardAnswer": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "option_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Option Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "card_id",
+          "option_id"
+        ],
+        "title": "CardAnswer"
       },
       "CardOption": {
         "properties": {
@@ -2981,6 +3062,13 @@
           },
           "stress": {
             "$ref": "#/components/schemas/StressResult"
+          },
+          "assumptions_used": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionItem"
+            },
+            "type": "array",
+            "title": "Assumptions Used"
           }
         },
         "additionalProperties": false,
@@ -4094,27 +4182,6 @@
           "delta_runway_days"
         ],
         "title": "AlternativeResult",
-        "type": "object"
-      },
-      "CardAnswer": {
-        "additionalProperties": false,
-        "properties": {
-          "card_id": {
-            "format": "uuid",
-            "title": "Card Id",
-            "type": "string"
-          },
-          "option_id": {
-            "minLength": 1,
-            "title": "Option Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "card_id",
-          "option_id"
-        ],
-        "title": "CardAnswer",
         "type": "object"
       },
       "CashBin": {

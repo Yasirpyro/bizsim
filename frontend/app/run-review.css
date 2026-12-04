@@ -8,6 +8,8 @@
 .replay-controls label { display: grid; flex: 1 1 180px; max-width: 300px; gap: 5px; font-size: 12px; font-weight: 650; }
 .replay-controls :is(select,input) { min-width: 0; min-height: 40px; padding: 7px 9px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--canvas); color: var(--ink); font: inherit; }
 .replay-controls input::placeholder { color: var(--muted); }
+.replay-cash-preview { display: flex; flex-wrap: wrap; gap: 5px; color: var(--muted); font-size: 11px; }
+.replay-cash-preview bdi { color: var(--ink); font-variant-numeric: tabular-nums; }
 .review-results { margin-top: 17px; border-top: 1px solid var(--line); padding-top: 14px; }
 .comparison-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 9px; }
 .comparison-heading span { color: var(--primary); font-weight: 650; }

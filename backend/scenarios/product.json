@@ -184,6 +184,112 @@
   "supplier_id": "default",
   "supplier_credit_days": 7,
   "rider_id": "default",
+  "card_types": [
+    {
+      "id": "supplier_delay",
+      "adverse": true,
+      "character": "supplier",
+      "dialogue": {"en":"The restock is delayed. We can still send part of it early.","ur":"نیا مال دیر سے آئے گا۔ کچھ مال جلد بھیج سکتے ہیں۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "wait",
+      "options": [
+        {"id":"wait","label":{"en":"Wait for the shipment","ur":"سامان کا انتظار کریں"},"effect":{"demand_bps":-1500}},
+        {"id":"expedite","label":{"en":"Pay for a split shipment","ur":"سامان الگ الگ منگوائیں"},"effect":{"demand_bps":-200,"expense_bps":190}}
+      ]
+    },
+    {
+      "id": "stock_price_hike",
+      "adverse": true,
+      "character": "supplier",
+      "dialogue": {"en":"Our input costs went up. New stock will cost more.","ur":"ہماری لاگت بڑھ گئی ہے۔ نیا مال مہنگا ہوگا۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "accept",
+      "options": [
+        {"id":"accept","label":{"en":"Buy at the higher cost","ur":"زیادہ قیمت پر خریدیں"},"effect":{"unit_cost_bps":900}},
+        {"id":"renegotiate","label":{"en":"Renegotiate the order","ur":"آرڈر پر دوبارہ بات کریں"},"effect":{"unit_cost_bps":200,"demand_bps":-450,"expense_bps":120}}
+      ]
+    },
+    {
+      "id": "cod_return_wave",
+      "adverse": true,
+      "character": "customer",
+      "dialogue": {"en":"More cash-on-delivery orders are coming back this week.","ur":"اس ہفتے نقد ادائیگی والے زیادہ آرڈر واپس آ رہے ہیں۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "continue",
+      "options": [
+        {"id":"continue","label":{"en":"Keep cash on delivery","ur":"نقد ادائیگی جاری رکھیں"},"effect":{"cod_return_bps":950}},
+        {"id":"confirm","label":{"en":"Confirm COD orders","ur":"نقد آرڈر کی تصدیق کریں"},"effect":{"cod_return_bps":180,"demand_bps":-300,"expense_bps":80}}
+      ]
+    },
+    {
+      "id": "ad_cost_spike",
+      "adverse": true,
+      "character": "supplier",
+      "dialogue": {"en":"Bidding costs have risen for your ads.","ur":"آپ کے اشتہارات کی بولی کی قیمت بڑھ گئی ہے۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "continue",
+      "options": [
+        {"id":"continue","label":{"en":"Keep the campaign running","ur":"اشتہاری مہم جاری رکھیں"},"effect":{"marketing_cost_bps":2800}},
+        {"id":"redirect","label":{"en":"Shift toward organic traffic","ur":"براہ راست ٹریفک کی طرف جائیں"},"effect":{"marketing_cost_bps":450,"demand_bps":-650}}
+      ]
+    },
+    {
+      "id": "influencer_offer",
+      "adverse": false,
+      "character": "supplier",
+      "dialogue": {"en":"I can feature your product in my next post. Interested?","ur":"میں اپنی اگلی پوسٹ میں آپ کی چیز دکھا سکتا ہوں۔ کیا آپ دلچسپی رکھتے ہیں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "skip",
+      "options": [
+        {"id":"skip","label":{"en":"Pass on the offer","ur":"پیشکش چھوڑ دیں"},"effect":{}},
+        {"id":"accept","label":{"en":"Sponsor the post","ur":"پوسٹ کو سپانسر کریں"},"effect":{"demand_bps":2200,"expense_bps":450}}
+      ]
+    },
+    {
+      "id": "rider_strike",
+      "adverse": true,
+      "character": "supplier",
+      "dialogue": {"en":"Riders are on strike. Deliveries and transfers will be delayed.","ur":"رائیڈر ہڑتال پر ہیں۔ ترسیل اور رقوم میں تاخیر ہوگی۔"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "wait",
+      "options": [
+        {"id":"wait","label":{"en":"Wait for regular riders","ur":"عام رائیڈروں کا انتظار کریں"},"effect":{"receivable_delay":2,"demand_bps":-700}},
+        {"id":"backup","label":{"en":"Use a backup courier","ur":"دوسرا کورئیر استعمال کریں"},"effect":{"receivable_delay":1,"expense_bps":210}}
+      ]
+    },
+    {
+      "id": "viral_spike",
+      "adverse": false,
+      "character": "customer",
+      "dialogue": {"en":"Many new buyers found your store today. Can you handle the orders?","ur":"آج کئی نئے خریدار آپ کے اسٹور تک آئے ہیں۔ کیا آپ آرڈر سنبھال سکتے ہیں؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "limit",
+      "options": [
+        {"id":"limit","label":{"en":"Limit new orders","ur":"نئے آرڈر محدود کریں"},"effect":{"demand_bps":700}},
+        {"id":"fulfill","label":{"en":"Staff up for the spike","ur":"اضافی عملہ رکھیں"},"effect":{"demand_bps":2700,"expense_bps":220}}
+      ]
+    },
+    {
+      "id": "eid_demand",
+      "adverse": false,
+      "character": "customer",
+      "dialogue": {"en":"People are shopping for Eid. Will you extend your order window?","ur":"لوگ عید کی خریداری کر رہے ہیں۔ کیا آپ آرڈر کا وقت بڑھائیں گے؟"},
+      "min_strength": 1,
+      "max_strength": 3,
+      "default_option_id": "normal",
+      "options": [
+        {"id":"normal","label":{"en":"Keep regular order hours","ur":"آرڈر کے معمول کے اوقات رکھیں"},"effect":{"demand_bps":500}},
+        {"id":"extend","label":{"en":"Extend order hours","ur":"آرڈر کے اوقات بڑھائیں"},"effect":{"demand_bps":1700,"expense_bps":130}}
+      ]
+    }
+  ],
   "events": [
     {
       "day": 3,

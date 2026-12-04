@@ -37,30 +37,40 @@ class AgentLatencyTests(unittest.IsolatedAsyncioTestCase):
         state = store.create(RunRequest(blueprint_id=saved.id, seed=2026))
         manager = BackgroundAgents()
         release = asyncio.Event()
+        world_waiting, coach_waiting = asyncio.Event(), asyncio.Event()
+        for day in range(29):
+            with store.reserve(state.id, day):
+                store.advance(state.id, day, auto_default=True)
 
         async def delayed_world(*args: object) -> int:
+            world_waiting.set()
             await release.wait()
             return 10000
 
         async def delayed_coach(*args: object) -> None:
+            coach_waiting.set()
             await release.wait()
 
         with (
             patch("backend.agents.background.world", delayed_world),
             patch("backend.agents.background.coach", delayed_coach),
         ):
-            manager.start(store, store.capture(state.id))
-            await asyncio.sleep(0)
+            archived = store.capture(state.id)
+            archived.deck = []
+            manager.start(store, archived)
+            await asyncio.wait_for(
+                asyncio.gather(world_waiting.wait(), coach_waiting.wait()), timeout=2
+            )
             started = time.perf_counter()
-            with store.reserve(state.id, 0):
-                result = store.advance(state.id, 0, manager.demand(state.id, 1))
+            with store.reserve(state.id, 29):
+                result = store.advance(state.id, 29, manager.demand(state.id, 30))
             manager.after_advance(store, store.capture(state.id), decision=False)
             self.assertLess(time.perf_counter() - started, 2)
-            self.assertEqual(result.run.day, 1)
+            self.assertEqual(result.run.day, 30)
             self.assertFalse(release.is_set())
             release.set()
             await manager.drain()
-        self.assertNotIn((state.id, 1), manager.world_results)
+        self.assertNotIn((state.id, 30), manager.world_results)
 
     async def test_late_messages_use_the_same_ordered_store(self) -> None:
         store = SimulationRuns()

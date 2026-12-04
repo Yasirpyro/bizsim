@@ -22,12 +22,18 @@ async function verifyApi(idea) {
   const blueprint = await post("/blueprints", result.blueprint, 201);
   const run = await post("/runs", { blueprint_id: blueprint.id, seed: 2026 }, 201);
   let cash = run.position.cash_pkr;
+  let cards = 0;
   for (let day = 0; day < 30; day += 1) {
-    const result = await post(`/runs/${run.id}/advance`, { expected_day: day });
+    const result = await post(`/runs/${run.id}/advance`, { expected_day: day, auto_default: true });
     assert.equal(result.run.day, day + 1);
     cash += result.ledger.reduce((sum, line) => sum + line.cash_change_pkr, 0);
     assert.equal(result.run.position.cash_pkr, cash);
+    for (const record of result.decision_records ?? []) {
+      assert.equal(record.source, "auto_default");
+      cards += 1;
+    }
   }
+  assert(cards >= 8, `Expected a full event deck, received ${cards} applied cards`);
   const assessment = await fetch(`${origin}/api/runs/${run.id}/report`);
   assert.equal(assessment.status, 200);
   const report = await assessment.json();
@@ -56,6 +62,32 @@ async function verifyApi(idea) {
   console.log(`Verified the complete 30-day API run and resumed stream for ${idea}.`);
 }
 
+async function simulateDay(page, day, captureCard = false) {
+  const advance = page.getByRole("button", { name: `Simulate day ${day}`, exact: true });
+  const card = page.locator(".market-decision");
+  const paused = card.getByText("Run paused until you choose an option.");
+  const reached = page.getByText(`Day ${day} · Recorded transactions`, { exact: true });
+  await advance.or(paused).first().waitFor();
+  if (await advance.isVisible()) {
+    await advance.click();
+    await reached.or(paused).first().waitFor();
+  }
+  if (await paused.isVisible()) {
+    await page.getByRole("button", { name: "Choose an option", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Choose an option", exact: true }).isDisabled(), true);
+    if (captureCard) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await paused.waitFor();
+      await card.screenshot({ path: `${output}/decision-${page.viewportSize().width}.png` });
+    }
+    await card.getByRole("radio", { name: /Auto-play default/ }).check();
+    await card.getByRole("button", { name: "Save choice" }).click();
+    await advance.click();
+    await page.getByRole("button", { name: `Day ${day} · Decision recorded` }).waitFor();
+  }
+  await reached.waitFor();
+}
+
 async function verifyWorkspace(browser, width, height) {
   const page = await browser.newPage({
     viewport: { width, height }, colorScheme: "light", reducedMotion: "reduce",
@@ -79,8 +111,14 @@ async function verifyWorkspace(browser, width, height) {
     await blueprint.getByText("Lahore Shirt Studio").waitFor();
     await blueprint.getByLabel("Business name").fill("Lahore Cotton Studio");
     await blueprint.getByLabel("Starting capital (PKR)").fill("150000");
+    await blueprint.getByRole("group", { name: "Assumptions to review" }).waitFor();
+    const start = blueprint.getByRole("button", { name: "Start simulation" });
+    const confirmation = blueprint.getByRole("checkbox", { name: /I confirm the price, expected volume/ });
+    await start.click();
+    assert.equal(await confirmation.evaluate((input) => input.validity.valueMissing), true);
+    await confirmation.check();
     await blueprint.screenshot({ path: `${output}/blueprint-1440.png` });
-    await blueprint.getByRole("button", { name: "Start simulation" }).click();
+    await start.click();
     await page.getByRole("heading", { name: "Lahore Cotton Studio" }).waitFor();
     await page.getByRole("button", { name: "Simulate day 1" }).waitFor();
     const id = await page.evaluate(() => sessionStorage.getItem("bizsim-run:idea"));
@@ -106,7 +144,7 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByText("Day 1 · Recorded transactions").waitFor();
   await page.getByRole("button", { name: "Pause run" }).click();
   for (let day = 2; day <= 8; day += 1) {
-    await page.getByRole("button", { name: `Simulate day ${day}` }).click();
+    await simulateDay(page, day, day === 3);
   }
   await page.getByText("Day 8 · Recorded transactions").waitFor();
   await page.locator(".scene-frame canvas").waitFor();
@@ -128,7 +166,7 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByRole("button", { name: "Day 1", exact: true }).click();
   await page.getByText("Day 1 · Recorded transactions").waitFor();
   await page.getByRole("button", { name: "Agent log" }).click();
-  await page.getByRole("list", { name: "Agent events" }).getByText(/ledger entry/i).first().waitFor();
+  await page.getByRole("list", { name: "Agent events" }).getByText("Ledger updated", { exact: true }).first().waitFor();
   await page.getByRole("button", { name: "Market Room" }).click();
   await page.getByText("Customer demand and courier conditions.").waitFor();
   await page.getByRole("button", { name: "Lite view" }).click();
@@ -140,11 +178,11 @@ async function verifyWorkspace(browser, width, height) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByText("Day 8 · Recorded transactions").waitFor();
   await page.getByText("Day 9 paid ads budget saved", { exact: false }).waitFor();
-  await page.getByRole("button", { name: "Simulate day 9" }).click();
+  await simulateDay(page, 9);
   await page.getByRole("button", { name: "Ledger", exact: true }).click();
   await page.getByText("Day 9 · Recorded transactions").waitFor();
   assert.equal(await page.getByText("−PKR 100", { exact: true }).count(), 1);
-  await page.getByRole("button", { name: "Simulate day 10" }).click();
+  await simulateDay(page, 10);
   await page.getByRole("button", { name: "Compare runs" }).click();
   const comparison = page.getByRole("table");
   await comparison.waitFor();
@@ -162,7 +200,7 @@ async function verifyWorkspace(browser, width, height) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   if (width === 1440) {
     for (let day = 11; day <= 30; day += 1) {
-      await page.getByRole("button", { name: `Simulate day ${day}` }).click();
+      await simulateDay(page, day);
     }
     await page.getByRole("button", { name: "Run stress test" }).click();
     await page.getByRole("heading", { name: "Stress test · 200 runs" }).waitFor();
@@ -174,7 +212,7 @@ async function verifyWorkspace(browser, width, height) {
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
     await page.getByText(/ماڈل کے مفروضوں کے تحت کاروبار/).waitFor();
     await page.getByRole("button", { name: "ایجنٹ لاگ" }).click();
-    await page.getByText(/حساب میں یہ اندراج ہوا/).first().waitFor();
+    await page.getByRole("list", { name: "Agent events" }).getByText("حساب تازہ کیا گیا", { exact: true }).first().waitFor();
     await page.getByRole("button", { name: "Switch to English" }).click();
   }
   assert.deepEqual(errors, []);
@@ -215,20 +253,53 @@ async function verifyServiceDecisions(browser) {
   await page.getByText("Day 2 comparison").waitFor();
   const changes = await page.getByRole("table").locator("tbody tr > td:last-child").allTextContents();
   assert(changes.some((value) => !/^(PKR )?0$/.test(value)));
+  assert.equal(await page.getByRole("checkbox", { name: "Auto-play with defaults" }).isChecked(), false);
+  await page.getByRole("button", { name: "Run live" }).click();
+  await page.getByText("Run paused until you choose an option.").waitFor();
+  await page.getByRole("checkbox", { name: "Auto-play with defaults" }).check();
+  const runLive = page.getByRole("button", { name: "Run live" });
+  if (await runLive.isVisible()) await runLive.click();
+  await page.getByRole("button", { name: "Day 3 · Decision recorded" }).waitFor();
+  await page.getByRole("button", { name: "Pause run" }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await page.close();
   console.log("Verified keyboard decision entry, negotiated service work and alternate replay.");
 }
 
+async function verifyHealthcareIdea(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Your business idea").fill(healthcareIdea);
+  await page.getByRole("button", { name: "Check my idea" }).click();
+  await page.getByLabel("What is the business name?").fill("Clinic Workflow Studio");
+  await page.getByLabel("Where will it operate?").fill("Lahore");
+  await page.getByLabel("Who will buy from you?").fill("Healthcare businesses");
+  await page.getByRole("button", { name: "Build my blueprint" }).click();
+  const blueprint = page.getByRole("region", { name: "Starting blueprint" });
+  await blueprint.getByLabel("Weekly enquiries").fill("6");
+  await blueprint.getByRole("checkbox", { name: /I confirm the price, expected volume/ }).check();
+  await blueprint.getByRole("button", { name: "Start simulation" }).click();
+  await page.getByRole("heading", { name: "Clinic Workflow Studio" }).waitFor();
+  await simulateDay(page, 1);
+  const id = await page.evaluate(() => sessionStorage.getItem("bizsim-run:idea"));
+  const session = await fetch(`${origin}/api/runs/${id}/session`).then((response) => response.json());
+  const volume = session.blueprint.assumption_items.find((item) => item.key === "leads_per_week");
+  assert.equal(volume.value, 6);
+  assert.equal(volume.confirmed, true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.close();
+}
+
+const healthcareIdea = "I want to start a startup that assists the healthcare businesses reduce manual work by automating workflows";
 await verifyApi("Karachi Instagram clothing brand");
 await verifyApi("Freelance design studio");
 const answers = { name: "My studio", customers: "Local customers", location: "Lahore" };
 for (const [idea, model, offer] of [
   ["I want to sell skincare in Lahore", "product", "Skincare product"],
-  ["لاہور میں بچوں کو ٹیوشن دوں گا", "service", "Tutoring session"],
-  ["Online consulting agency", "service", "Consulting session"],
+  ["لاہور میں بچوں کو ٹیوشن دوں گا", "service", "Tutoring package"],
+  ["Online consulting agency", "service", "Consulting engagement"],
   [
-    "I want to start a startup that assists the healthcare businesses reduce manual work by automating workflows",
+    healthcareIdea,
     "service",
     "Workflow automation project",
   ],
@@ -252,6 +323,7 @@ try {
   await verifyWorkspace(browser, 1440, 1000);
   await verifyWorkspace(browser, 390, 844);
   await verifyServiceDecisions(browser);
+  await verifyHealthcareIdea(browser);
 } finally {
   await browser.close();
 }

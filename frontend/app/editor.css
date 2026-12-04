@@ -9,6 +9,28 @@
 .editor-form small { color: var(--muted); font-size: 11px; }
 .editor-form :is(input,select), .decision-editor :is(input,select), .editor-fields :is(input,select) { min-width: 0; width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--canvas); color: var(--ink); font: inherit; }
 .editor-form > button { justify-self: start; }
+.assumption-editor > p { max-width: 66ch; margin: 0 0 15px; color: var(--muted); }
+.assumption-editor .editor-fields { gap: 16px; }
+.assumption-field { display: grid; gap: 3px; }
+.assumption-field small bdi { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.assumption-details { margin-block: 12px; border-block: 1px solid var(--line); }
+.assumption-details summary { padding-block: 12px; cursor: pointer; font-weight: 650; }
+.assumption-details .editor-fields { padding-block-end: 15px; }
+.assumption-confirm {
+  display: grid; gap: 3px; padding: 10px 14px 12px; margin-block-start: 16px;
+  border: 1px solid var(--control-line); border-radius: 12px; background: var(--canvas);
+}
+.editor-form .assumption-confirm label {
+  display: flex; align-items: center; gap: 10px; min-block-size: 30px; cursor: pointer;
+}
+.editor-form .assumption-confirm input {
+  flex: 0 0 1rem; width: 1rem; height: 1rem; min-height: 0; padding: 0; accent-color: var(--primary);
+}
+.assumption-confirm small { margin-inline-start: calc(1rem + 10px); }
+.report-assumptions { margin-block-start: 18px; }
+.report-assumptions .review-values { display: grid; gap: 0 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); }
+.report-assumptions .review-values > div { break-inside: avoid; }
+.report-assumptions .review-values small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; }
 .decision-editor { display: grid; gap: 10px; padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--line); }
 .decision-editor > label { max-width: 320px; }
 .decision-editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

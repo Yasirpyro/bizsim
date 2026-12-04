@@ -5,14 +5,15 @@ import contextvars
 import hashlib
 import logging
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import monotonic
 from typing import Any
 from uuid import UUID
 
-from backend.agents.controller import CHECKPOINTS, coach, world
+from backend.agents.coach_tools import decision_review, get_ledger, weekly_review
+from backend.agents.controller import CHECKPOINTS, COACH_CHECKPOINTS, coach, world
 from backend.app.product_runs import SimulationRun, SimulationRuns, StaleDay
-from backend.schemas.models import LedgerLine, RunState
+from backend.schemas.models import DecisionRecord, LedgerLine, RunState
 from backend.schemas.stream import AgentCallStarted, AgentMessage, StreamEvent, ValidationResult
 
 logger = logging.getLogger(__name__)
@@ -64,18 +65,24 @@ class BackgroundAgents:
         self._schedule_world(store, run)
         self._schedule_forecast(store, run)
 
-    def demand(self, identifier: UUID, day: int) -> int | None:
-        return self.world_results.pop((identifier, day), None)
+    def demand(self, identifier: UUID, day: int, *, consume: bool = True) -> int | None:
+        key = (identifier, day)
+        return self.world_results.pop(key, None) if consume else self.world_results.get(key)
 
     def after_advance(self, store: SimulationRuns, run: SimulationRun, *, decision: bool) -> None:
         self._expire(run.id, run.current.day)
         self._schedule_world(store, run)
         self._schedule_forecast(store, run)
-        if run.current.day in CHECKPOINTS or decision:
-            entries = [line for line in run.ledger if line.day == run.current.day]
-            self._schedule_coach(store, run.state(), entries)
+        if run.current.day in COACH_CHECKPOINTS:
+            self._schedule_coach(store, run)
+        if decision:
+            for record in run.card_decisions:
+                if record.day == run.current.day:
+                    self._schedule_coach(store, run, record=record)
 
     def _schedule_world(self, store: SimulationRuns, run: SimulationRun) -> None:
+        if run.deck:
+            return
         target = run.current.day + 1
         if target not in CHECKPOINTS:
             return
@@ -96,28 +103,36 @@ class BackgroundAgents:
 
     def _schedule_forecast(self, store: SimulationRuns, run: SimulationRun) -> None:
         target = run.current.day + 1
-        if target not in CHECKPOINTS:
+        if target not in COACH_CHECKPOINTS:
             return
         pending = [decision for decision in run.decisions if decision.day == target]
         try:
             snapshot, ledger = run.calculate(pending, run.demand_bps)
         except ValueError:
             return
-        state = run.state().model_copy(update={"day": target, "position": snapshot.position})
-        self._schedule_coach(store, state, ledger)
+        forecast = replace(run, snapshots=[*run.snapshots, snapshot], ledger=[*run.ledger, *ledger])
+        self._schedule_coach(store, forecast)
 
     def _schedule_coach(
-        self, store: SimulationRuns, state: RunState, ledger: list[LedgerLine]
+        self, store: SimulationRuns, run: SimulationRun, *, record: DecisionRecord | None = None
     ) -> None:
-        fingerprint = state_hash(state, ledger)
-        key = (state.id, state.day, fingerprint)
+        state = run.state()
+        day_ledger = get_ledger(run, state.day, state.day)
+        fingerprint = state_hash(state, day_ledger) if record is None else None
+        purpose = f"decision:{record.card_id}" if record is not None else f"weekly:{fingerprint}"
+        key = (state.id, state.day, purpose)
         if key in self.scheduled:
             return
         self.scheduled.add(key)
 
         async def run_coach() -> None:
             buffer = BufferedEvents()
-            await coach(buffer, state, ledger)
+            review = (
+                await asyncio.to_thread(decision_review, run, record)
+                if record is not None
+                else weekly_review(run)
+            )
+            await coach(buffer, state, day_ledger, review, run.locale)
             await self._publish(store, state.id, state.day, buffer, expected=fingerprint)
 
         self._track(run_coach())

@@ -494,6 +494,7 @@ class Report(Contract):
     alternatives: list[CitedClaim]
     lessons: list[CitedClaim]
     stress: StressResult
+    assumptions_used: list[AssumptionItem] = Field(default_factory=list)
 
 
 class ApiError(Contract):
