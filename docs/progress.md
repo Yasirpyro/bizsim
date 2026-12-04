@@ -68,3 +68,13 @@ METRICS: Baseline margin −0.13%. Profit chance 40%. Payback day 25. Owner draw
 BLOCKERS: None.
 NEXT: Verify T2 and the remaining Wave 1 tasks.
 ```
+
+```text
+TASK: T2
+DONE: Add weighted scoring, sustained payback, a 200-run stress test, a 10-bin histogram, and a cache.
+FILES: backend/app/assessment.py, backend/engine/risk.py, backend/tests/test_archetypes.py, docs/calibration.md
+TESTS: 7 archetype and stress tests passed. Replay and finance invariants passed.
+METRICS: Scores 10–58. Spread 48 points. Cold stress runs 0.73–1.34 s. No archetype repaid its costs on day 1.
+BLOCKERS: None.
+NEXT: Keep the first report API compatible until T7.
+```
