@@ -39,6 +39,10 @@ The workspace supports English and Urdu.
 
 [Architecture diagram](docs/diagrams/architecture.html) · [API contract](docs/api-contract.md) · [Deployment guide](docs/release.md)
 
+## Google Cloud usage and buildathon credits
+
+BizSim uses Cloud Run for the simulation API, Firestore for runs and reports, and Gemini on Vertex AI for agent reviews. The Devfest buildathon credits were claimed through Google Builders Hub, and the BizSim project was linked to the event billing account. [Credit claim and deployment evidence](docs/credits-proof.md)
+
 ## Run locally
 
 Use Python 3.12 or later and Node.js 22 or later. Install dependencies from the repository root in an activated Python virtual environment.
