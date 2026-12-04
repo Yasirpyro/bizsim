@@ -92,7 +92,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = BizSimAPI(
-    title="BizSim", version="0.1.0", responses={501: {"model": ApiError}}, lifespan=lifespan
+    title="BizSim",
+    version="0.1.0",
+    responses={501: {"model": ApiError}},
+    lifespan=lifespan,
+    telemetry={"logs": False},
 )
 
 
