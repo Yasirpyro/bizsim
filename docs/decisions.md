@@ -16,7 +16,13 @@ Use configuration C. It has the lowest measured p95. Keep one SDK request per at
 
 Run `python -m scripts.agent_run_probe --day-interval 2.4` to measure three complete runs. Use `--output` to select the JSON file. The probe returns a failure if a latency or reliability check fails.
 
+Add `--hosted-origin <tag URL>` to test a Cloud Run revision over HTTP. The probe keeps a live event stream open as the workspace does. It times engine-only requests and reads agent metrics from the saved log. The probe reads the proxy secret from the ignored local settings file.
+
 On the second full-run measurement, after connection reuse, the per-run p95 results were 4,438 ms, 6,016 ms, and 6,000 ms. Nine of 51 attempts timed out. The World Agent passed 17 of 21 live calls. The Coach passed 16 of 21. The engine and event export tests passed. The Cloud Run API rejected the service settings update because project billing was disabled.
+
+After billing resumed, the tagged Cloud Run revision with the Gemini Developer API reached 5,825 ms p95. Two out of 50 attempts timed out. Live results reached 19 of 21 World calls and 20 of 23 Coach calls. The slowest engine-only request took 1,315 ms. The Developer API returned 429 and 503 responses.
+
+The same fast and fallback models are available through Vertex AI with the billed project. Five direct trial calls per model all succeeded. The fast model reached 2,661 ms p95 and the fallback model reached 2,145 ms p95 in that trial. Use the tagged Cloud Run revision and its service identity to measure the full run. [Gemini 3.5 Flash-Lite](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite)
 
 - Use FastAPI to define the HTTP routes and publish OpenAPI. Use Pydantic to validate the request, response, and stream models.
 - Use openapi-typescript to generate the frontend types from OpenAPI. This gives the Python and TypeScript code one contract.

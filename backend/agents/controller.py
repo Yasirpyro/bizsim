@@ -57,8 +57,9 @@ class AgentCall:
     ) -> T | None:
         fast = getenv("GEMINI_MODEL_FAST") or getenv("GEMINI_MODEL_ID")
         fallback = getenv("GEMINI_MODEL_FALLBACK")
-        key = getenv("GEMINI_API_KEY")
-        if not fast or not key:
+        key = getenv("GEMINI_API_KEY") or ""
+        vertex_project = getenv("GEMINI_VERTEX_PROJECT") or ""
+        if not fast or not (key or vertex_project):
             self.fallback("Gemini is not configured.")
             return None
         models = [fast]
@@ -67,7 +68,7 @@ class AgentCall:
         prompt = (PROMPTS / f"{self.agent}.md").read_text(encoding="utf-8")
         state_json = json.dumps(data, sort_keys=True, separators=(",", ":"))
         cache_key = hashlib.sha256(
-            (fast + prompt + schema.__name__ + state_json).encode()
+            (vertex_project + fast + prompt + schema.__name__ + state_json).encode()
         ).hexdigest()
         cached = _result_cache.get(cache_key)
         if cached is not None:

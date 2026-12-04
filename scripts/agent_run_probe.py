@@ -14,16 +14,41 @@ from backend.agents.transport import client_pool
 from backend.app.product_runs import SimulationRuns
 from backend.scenarios.config import PRODUCT, SERVICE
 from backend.schemas.models import Blueprint, RunRequest
-from backend.schemas.stream import ValidationResult
+from backend.schemas.stream import StreamEvent, ValidationResult
 from scripts.gemini_latency_probe import percentile
+from scripts.hosted_agent_probe import HostedProbe
+
+
+async def run_local(
+    blueprint: Blueprint, seed: int, interval: float
+) -> tuple[list[StreamEvent], list[int]]:
+    store = SimulationRuns()
+    saved = store.save_blueprint(blueprint)
+    state = store.create(RunRequest(blueprint_id=saved.id, seed=seed))
+    manager = BackgroundAgents()
+    manager.start(store, store.capture(state.id))
+    advance_ms = []
+    for day in range(30):
+        await asyncio.sleep(interval)
+        started = perf_counter()
+        with store.reserve(state.id, day):
+            result = store.advance(state.id, day, manager.demand(state.id, day + 1))
+        manager.after_advance(store, store.capture(state.id), decision=False)
+        advance_ms.append(round((perf_counter() - started) * 1000))
+        assert result.run.day == day + 1
+    await manager.drain()
+    return store.events(state.id, 0), advance_ms
 
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--day-interval", type=float, default=3)
     parser.add_argument("--output", default=".bizsim-local/agent-run-probe.json")
+    parser.add_argument("--hosted-origin")
+    parser.add_argument("--hosted-env", default=".bizsim-local/cloud-release/vercel.env")
     args = parser.parse_args()
     load_dotenv(".env.local")
+    probe = HostedProbe(args.hosted_origin, args.hosted_env) if args.hosted_origin else None
     metrics: list[dict[str, object]] = []
     latencies: list[int] = []
     timeouts = 0
@@ -35,22 +60,8 @@ async def main() -> None:
         SERVICE.blueprint,
     )
     for number, blueprint in enumerate(blueprints):
-        store = SimulationRuns()
-        saved = store.save_blueprint(blueprint)
-        state = store.create(RunRequest(blueprint_id=saved.id, seed=2026 + number))
-        manager = BackgroundAgents()
-        manager.start(store, store.capture(state.id))
-        advance_ms: list[int] = []
-        for day in range(30):
-            await asyncio.sleep(args.day_interval)
-            started = perf_counter()
-            with store.reserve(state.id, day):
-                result = store.advance(state.id, day, manager.demand(state.id, day + 1))
-            manager.after_advance(store, store.capture(state.id), decision=False)
-            advance_ms.append(round((perf_counter() - started) * 1000))
-            assert result.run.day == day + 1
-        await manager.drain()
-        events = store.events(state.id, 0)
+        run = probe.run if probe else run_local
+        events, advance_ms = await run(blueprint, 2026 + number, args.day_interval)
         validations = [
             event
             for event in events

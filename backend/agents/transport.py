@@ -15,10 +15,16 @@ _clients: dict[asyncio.AbstractEventLoop, dict[str, genai.Client]] = {}
 
 
 def new_client(key: str) -> genai.Client:
-    return genai.Client(
-        api_key=key,
-        http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
-    )
+    options = types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1))
+    project = getenv("GEMINI_VERTEX_PROJECT")
+    if project:
+        return genai.Client(
+            vertexai=True,
+            project=project,
+            location=getenv("GEMINI_VERTEX_LOCATION") or "global",
+            http_options=options,
+        )
+    return genai.Client(api_key=key, http_options=options)
 
 
 @asynccontextmanager

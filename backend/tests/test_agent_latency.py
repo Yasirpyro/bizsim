@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from backend.agents.background import BackgroundAgents, BufferedEvents
 from backend.agents.controller import AgentCall, DemandProposal, _result_cache
-from backend.agents.transport import Invocation
+from backend.agents.transport import Invocation, new_client
 from backend.app.product_runs import SimulationRuns
 from backend.scenarios.config import SERVICE
 from backend.schemas.models import RunRequest
@@ -14,6 +14,23 @@ from backend.schemas.stream import AgentMessage, ValidationResult
 
 
 class AgentLatencyTests(unittest.IsolatedAsyncioTestCase):
+    def test_vertex_transport_uses_application_credentials(self) -> None:
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "GEMINI_VERTEX_PROJECT": "example-project",
+                    "GEMINI_VERTEX_LOCATION": "global",
+                },
+            ),
+            patch("backend.agents.transport.genai.Client") as client,
+        ):
+            new_client("developer-api-key")
+        arguments = client.call_args.kwargs
+        self.assertTrue(arguments["vertexai"])
+        self.assertEqual(arguments["project"], "example-project")
+        self.assertNotIn("api_key", arguments)
+
     async def test_engine_advances_while_world_and_coach_are_waiting(self) -> None:
         store = SimulationRuns()
         saved = store.save_blueprint(SERVICE.blueprint)
