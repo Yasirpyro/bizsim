@@ -183,6 +183,9 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByText("Day 9 · Recorded transactions").waitFor();
   assert((await page.getByText("−PKR 100", { exact: true }).count()) >= 1);
   await simulateDay(page, 10);
+  const past = page.getByLabel("Past decision");
+  const adDecision = await past.getByRole("option", { name: /^Day 9 ·/ }).getAttribute("value");
+  await past.selectOption(adDecision);
   await page.getByRole("button", { name: "Compare runs" }).click();
   const comparison = page.getByRole("table");
   await comparison.waitFor();
@@ -197,7 +200,6 @@ async function verifyWorkspace(browser, width, height) {
   await page.getByText("Replay market events", { exact: true }).click();
   await page.getByText("generated", { exact: true }).first().waitFor();
   await page.locator(".review-panel").first().screenshot({ path: `${output}/replay-${width}.png` });
-  const past = page.getByLabel("Past decision");
   const firstCard = await past.getByRole("option", { name: /^Day 3 ·/ }).getAttribute("value");
   await past.selectOption(firstCard);
   await page.getByLabel("Alternative choice").selectOption({ index: 1 });
