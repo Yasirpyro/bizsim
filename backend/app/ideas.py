@@ -23,6 +23,10 @@ PRODUCT_IDEAS = (
     (r"cloth(?:ing|es)?|shirts?|apparel|kapr[ae]y?|لباس|کپڑے", "clothing"),
     (r"skin ?care|cosmetics?|soap|صابن", "beauty_products"),
     (r"accessor(?:y|ies)|jewel(?:l?ery|s)|زیورات", "accessories"),
+    (
+        r"(?:fitness|sports|dietary|nutrition)\s+supplements?|supplements?\s+(?:shop|store)",
+        "stocked_product",
+    ),
     (r"online (?:shop|store)|e-commerce|ecommerce|retail|آن لائن دکان", "stocked_product"),
 )
 SERVICE_IDEAS = (

@@ -6,14 +6,33 @@ const sharedReportPath = /^shared\/reports\/[A-Za-z0-9_-]{32}(?:\/pdf)?$/;
 
 type Context = { params: Promise<{ path: string[] }> };
 
+function backendOrigin(value: string): URL | undefined {
+  const configured = value.trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+  if (!configured) return undefined;
+  const address = /^[a-z\d.-]+(?::\d+)?\/?$/i.test(configured)
+    ? `https://${configured}` : configured;
+  try {
+    const url = new URL(address);
+    if ((!["https:", "http:"].includes(url.protocol)) || (process.env.VERCEL && url.protocol !== "https:")
+      || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return undefined;
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
 async function forward(request: NextRequest, { params }: Context) {
   const { path } = await params;
   const sharedReport = request.method === "GET" && sharedReportPath.test(path.join("/"));
   if ((!supported.has(path[0]) && !sharedReport) || path.includes("..") || path.includes(".")) {
     return Response.json({ message: "API route not found." }, { status: 404 });
   }
-  const origin = process.env.BIZSIM_API_ORIGIN ?? (process.env.VERCEL ? "" : "http://127.0.0.1:8000");
-  if (!origin) return Response.json({ message: "The release API is not configured." }, { status: 503 });
+  const configured = process.env.BIZSIM_API_ORIGIN ?? (process.env.VERCEL ? "" : "http://127.0.0.1:8000");
+  const origin = backendOrigin(configured);
+  if (!origin) {
+    console.error("BIZSIM_API_ORIGIN must be a backend origin without a path.");
+    return Response.json({ message: "The release API is not configured." }, { status: 503 });
+  }
 
   const url = new URL("/" + path.map((segment) => encodeURIComponent(segment)).join("/"), origin);
   url.search = request.nextUrl.search;
@@ -24,12 +43,11 @@ async function forward(request: NextRequest, { params }: Context) {
   }
   const token = process.env.BIZSIM_PROXY_TOKEN;
   if (token) headers.set("x-bizsim-proxy-key", token);
-  const body = request.method === "GET" ? undefined : await request.arrayBuffer();
-  if (body && body.byteLength > maxRequestBytes) {
-    return Response.json({ message: "The request is too large." }, { status: 413 });
-  }
-
   try {
+    const body = request.method === "GET" ? undefined : await request.arrayBuffer();
+    if (body && body.byteLength > maxRequestBytes) {
+      return Response.json({ message: "The request is too large." }, { status: 413 });
+    }
     const result = await fetch(url, {
       method: request.method, headers, body, cache: "no-store", signal: request.signal,
       redirect: "error",
