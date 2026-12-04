@@ -188,6 +188,17 @@ class FirestoreRuns(SimulationRuns):
         # also needs a fresh transaction so the operation can read current state.
         return cast(T, retry_aborted_read(lambda: write(self.client.transaction()))())
 
+    def _inspect[T](self, identifier: UUID, read: Callable[[SimulationRun], T]) -> T:
+        @firestore.transactional
+        def inspect(transaction: firestore.Transaction) -> T:
+            run, _, _ = self._load(identifier, transaction)
+            return read(run)
+
+        return cast(
+            T,
+            retry_aborted_read(lambda: inspect(self.client.transaction(read_only=True)))(),
+        )
+
     def events(self, identifier: UUID, after: int) -> list[StreamEvent]:
         collection = self.runs.document(str(identifier)).collection("bizsim_events")
         result = collection.where(filter=FieldFilter("id", ">", after)).order_by("id").limit(100)

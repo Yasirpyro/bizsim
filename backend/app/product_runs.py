@@ -159,6 +159,9 @@ class SimulationRuns:
         with self._lock:
             return apply(self._run(identifier))
 
+    def _inspect[T](self, identifier: UUID, read: Callable[[SimulationRun], T]) -> T:
+        return self._change(identifier, read)
+
     def check_storage(self) -> None:
         return
 
@@ -232,7 +235,7 @@ class SimulationRuns:
                 divergence_day=run.divergence_day,
             )
 
-        return self._change(identifier, copy)
+        return self._inspect(identifier, copy)
 
     def restore(self, identifier: UUID) -> RunSession:
         run = self.capture(identifier)
@@ -265,6 +268,18 @@ class SimulationRuns:
         def send(run: SimulationRun) -> None:
             self._check_lease(run)
             run.publish(make_event)
+
+        self._change(identifier, send)
+
+    def emit_buffered(self, identifier: UUID, events: list[StreamEvent]) -> None:
+        def send(run: SimulationRun) -> None:
+            self._check_lease(run)
+            ordered = [
+                event.model_copy(update={"id": run.event_count + offset})
+                for offset, event in enumerate(events, 1)
+            ]
+            run.events.extend(ordered)
+            run.event_count += len(ordered)
 
         self._change(identifier, send)
 

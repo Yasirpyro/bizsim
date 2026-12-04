@@ -167,16 +167,14 @@ class BackgroundAgents:
                     ]
                 expected = None
             try:
-                while buffer.events:
-                    event = buffer.events[0]
-                    if isinstance(event, AgentMessage):
-                        event = event.model_copy(update={"late": late})
-
-                    def append(sequence: int) -> StreamEvent:
-                        return event.model_copy(update={"id": sequence})
-
-                    await asyncio.to_thread(store.emit, identifier, append)
-                    buffer.events.pop(0)
+                events = [
+                    event.model_copy(update={"late": late})
+                    if isinstance(event, AgentMessage)
+                    else event
+                    for event in buffer.events
+                ]
+                if events:
+                    await asyncio.to_thread(store.emit_buffered, identifier, events)
                 return
             except StaleDay:
                 await asyncio.sleep(0.05)
