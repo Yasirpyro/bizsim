@@ -210,8 +210,12 @@ async function verifyWorkspace(browser, width, height) {
     for (let day = 11; day <= 30; day += 1) {
       await simulateDay(page, day);
     }
-    await page.getByRole("button", { name: "Run stress test" }).click();
-    await page.getByRole("heading", { name: "Stress test · 200 runs" }).waitFor();
+    const [report] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith("/report")),
+      page.getByRole("button", { name: "Run stress test" }).press("Enter"),
+    ]);
+    assert.equal(report.status(), 200);
+    await page.getByRole("heading", { name: /Stress test.*200 runs/ }).waitFor();
     await page.getByText("Simulated, not a prediction.", { exact: true }).waitFor();
     await page.locator("#run-report").screenshot({ path: `${output}/report-1440.png` });
     await page.pdf({ path: `${output}/bizsim-report.pdf`, preferCSSPageSize: true, printBackground: true });
