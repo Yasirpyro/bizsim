@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/runs/{id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Log */
+        get: operations["download_log_runs__id__log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ideas/analyze": {
         parameters: {
             query?: never;
@@ -1534,6 +1551,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    download_log_runs__id__log_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["AgentCallStarted"] | components["schemas"]["ToolCalled"] | components["schemas"]["AgentMessage"] | components["schemas"]["ValidationResult"] | components["schemas"]["EngineApplied"] | components["schemas"]["DayAdvanced"] | components["schemas"]["DecisionRequired"] | components["schemas"]["DecisionApplied"] | components["schemas"]["ReportProgress"] | components["schemas"]["FallbackUsed"] | components["schemas"]["StreamError"])[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     analyze_idea_ideas_analyze_post: {
         parameters: {
             query?: never;

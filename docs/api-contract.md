@@ -32,6 +32,7 @@ npm run check:types
 | `GET /runs/{id}/report` | Return the final snapshot, cited assessment, and stress test. |
 | `POST /runs/{id}/stress-test` | Return the 200-run summary for a completed run. |
 | `GET /runs/{id}/stream` | Send the live run log with Server-Sent Events. |
+| `GET /runs/{id}/log` | Download all saved events in sequence as JSON. |
 
 Days start at zero for the initial snapshot. Decisions use days 1 through 30. Monetary fields use integer PKR. Fields with the `_bps` suffix use basis points. The scenario will enforce model-specific capital bounds, eligible actions, and configurable limits.
 

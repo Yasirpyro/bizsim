@@ -78,3 +78,13 @@ METRICS: Scores 10–58. Spread 48 points. Cold stress runs 0.73–1.34 s. No ar
 BLOCKERS: None.
 NEXT: Keep the first report API compatible until T7.
 ```
+
+```text
+TASK: T8
+DONE: Export saved events in order. Use the same stream in the activity list, 3D scene, and Lite view. Add event animations and show late reviews.
+FILES: backend/app/log_export.py, backend/app/main.py, backend/tests/test_log_export.py, frontend/app/workspace.tsx, frontend/app/simulation-urdu.ts, frontend/scene/, shared/, docs/api-contract.md, docs/assets-licenses.md
+TESTS: 1 export test passed. Browser checks passed for the 3D overlay, Lite view, and 30-day download.
+METRICS: The run exported 79 ordered events with 30 engine_applied and 30 day_advanced records. The fixture covers all 11 event types.
+BLOCKERS: None.
+NEXT: Use the new decision and report events in their respective waves.
+```

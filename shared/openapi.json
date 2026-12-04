@@ -5,6 +5,110 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/runs/{id}/log": {
+      "get": {
+        "summary": "Download Log",
+        "operationId": "download_log_runs__id__log_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/AgentCallStarted"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ToolCalled"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AgentMessage"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ValidationResult"
+                      },
+                      {
+                        "$ref": "#/components/schemas/EngineApplied"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DayAdvanced"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DecisionRequired"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DecisionApplied"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ReportProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/FallbackUsed"
+                      },
+                      {
+                        "$ref": "#/components/schemas/StreamError"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "agent_call_started": "#/components/schemas/AgentCallStarted",
+                        "tool_called": "#/components/schemas/ToolCalled",
+                        "agent_message": "#/components/schemas/AgentMessage",
+                        "validation_result": "#/components/schemas/ValidationResult",
+                        "engine_applied": "#/components/schemas/EngineApplied",
+                        "day_advanced": "#/components/schemas/DayAdvanced",
+                        "decision_required": "#/components/schemas/DecisionRequired",
+                        "decision_applied": "#/components/schemas/DecisionApplied",
+                        "report_progress": "#/components/schemas/ReportProgress",
+                        "fallback_used": "#/components/schemas/FallbackUsed",
+                        "error": "#/components/schemas/StreamError"
+                      }
+                    }
+                  },
+                  "title": "Response Download Log Runs  Id  Log Get"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ideas/analyze": {
       "post": {
         "summary": "Analyze Idea",

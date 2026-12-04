@@ -15,6 +15,7 @@ from backend.app import assessment
 from backend.app.choices import choices
 from backend.app.firestore_runs import FirestoreRuns
 from backend.app.ideas import analyze
+from backend.app.log_export import make_log_router
 from backend.app.product_runs import SimulationRuns, StaleDay, UnknownResource
 from backend.app.replay import compare, replay
 from backend.engine.product import RuleViolation
@@ -82,6 +83,7 @@ def build_store() -> SimulationRuns:
 
 
 product_runs = build_store()
+app.include_router(make_log_router(product_runs))
 
 
 @app.get("/healthz", include_in_schema=False)

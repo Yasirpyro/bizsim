@@ -14,12 +14,12 @@ import DecisionEditor, { type Action, decisionLabels } from "./decision-editor";
 import { LanguageToggle, readLocale, useLanguage } from "./language";
 import RunReview from "./run-review";
 import { type Api, get, pkr, post, RequestError } from "./simulation-api";
+import { eventOwner, eventRoom, streamEventNames, type SceneEvent } from "../scene/stream-events";
 
 type Blueprint = Api["ProductBlueprint"] | Api["ServiceBlueprint"];
-type AgentEvent = Api["AgentCallStarted"] | Api["ToolCalled"] | Api["AgentMessage"] | Api["ValidationResult"] | Api["FallbackUsed"];
-const agentEvents = ["agent_call_started", "tool_called", "agent_message", "validation_result", "fallback_used"] as const;
 type Day = { run: Api["RunState"]; ledger: Api["LedgerLine"][]; decisions?: Api["DecisionSaved"][] };
 const totalDays = 30;
+const coachCheckpoints = new Set([1, 5, 10, 15, 20, 25, 30]);
 const demoSeed = 2026;
 const currency = new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 });
 
@@ -101,7 +101,8 @@ export default function Workspace() {
   const [room, setRoom] = useState<RoomName>();
   const [showDecision, setShowDecision] = useState(false);
   const [pending, setPending] = useState<Api["DecisionSaved"][]>([]);
-  const [activity, setActivity] = useState<AgentEvent[]>([]);
+  const [activity, setActivity] = useState<SceneEvent[]>([]);
+  const [sceneIndex, setSceneIndex] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,18 +123,24 @@ export default function Workspace() {
   useEffect(() => {
     if (!runId) return;
     const stream = new EventSource(`/api/runs/${runId}/stream`);
-    for (const name of agentEvents) {
+    for (const name of streamEventNames) {
       stream.addEventListener(name, (message: MessageEvent<string>) => {
-        const event: AgentEvent = JSON.parse(message.data);
-        setActivity((events) => events.some((entry) => entry.id === event.id) ? events : [...events, event]);
+        if (!message.data) return;
+        const event: SceneEvent = JSON.parse(message.data);
+        setActivity((events) => events.some((entry) => entry.id === event.id)
+          ? events : [...events, event].sort((left, right) => left.id - right.id));
+        if (event.type === "engine_applied") {
+          setHistory((days) => days.length === event.day ? [...days, { run: event.run, ledger: event.ledger }] : days);
+        }
       });
     }
-    stream.addEventListener("engine_applied", (message: MessageEvent<string>) => {
-      const event: Api["EngineApplied"] = JSON.parse(message.data);
-      setHistory((days) => days.length === event.day ? [...days, { run: event.run, ledger: event.ledger }] : days);
-    });
     return () => stream.close();
   }, [runId]);
+  useEffect(() => {
+    if (sceneIndex >= activity.length - 1) return;
+    const timer = window.setTimeout(() => setSceneIndex((index) => index + 1), 850);
+    return () => window.clearTimeout(timer);
+  }, [activity.length, sceneIndex]);
   const active = selected === undefined ? history.at(-1) : history[selected];
   const position = active?.run.position;
   const units = position?.model === "product" ? Object.values(position.stock).reduce((sum, count) => sum + count, 0) : undefined;
@@ -141,8 +148,12 @@ export default function Workspace() {
   const done = current?.day === totalDays;
   const nextDay = current ? Math.min(current.day + 1, totalDays) : 1;
   const visibleActivity = activity.filter((event) => selected === undefined || event.day === selected);
+  const reviewing = active && active.run.day === current?.day && active.ledger.length > 0
+    && (coachCheckpoints.has(active.run.day) || Boolean(active.decisions?.length))
+    && !visibleActivity.some((event) => event.type === "agent_message"
+      && event.agent === "coach" && event.day === active.run.day);
   const latestActivity = visibleActivity.at(-1);
-  const packet = visibleActivity.findLast((event) => event.type === "agent_call_started" || event.type === "tool_called");
+  const sceneEvent = selected === undefined ? activity[sceneIndex] : latestActivity;
   const completedDecisions = history.flatMap((day) => day.decisions ?? []);
 
   function inspectRoom(nextRoom: RoomName) {
@@ -161,6 +172,7 @@ export default function Workspace() {
       selectDay(undefined);
       setPending([]);
       setActivity([]);
+      setSceneIndex(0);
       setShowDecision(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not start the demo.");
@@ -282,14 +294,14 @@ export default function Workspace() {
                 </div>
               </div>
               <div className="scene-frame">
-                {lite ? <LiteRooms units={units} position={position} /> :
+                {lite ? <LiteRooms units={units} position={position} event={sceneEvent} /> :
                   <BusinessScene units={units ?? 0} service={service} room={room} tour={tour} onRoom={inspectRoom}
-                    packet={packet ? { id: packet.id, agent: packet.agent } : undefined}
-                    day={active?.run.day ?? 0} fallback={<LiteRooms units={units} position={position} />} />}
+                    event={sceneEvent}
+                    day={active?.run.day ?? 0} fallback={<LiteRooms units={units} position={position} event={sceneEvent} />} />}
                 <div className="scene-caption"><span />{tr(lite ? "Floor plan" : room ?? "Studio overview")}</div>
-                {latestActivity && !lite && <div className="scene-event" key={latestActivity.id}>
-                  <strong>{tr(latestActivity.agent === "world" ? "World" : "Coach")} · {tr("Day {day}", { day: latestActivity.day })}</strong>
-                  <span>{describeAgent(latestActivity, tr)}</span>
+                {sceneEvent && !lite && <div className="scene-event" key={sceneEvent.id} data-event-id={sceneEvent.id}>
+                  <strong>{tr(eventOwner(sceneEvent))} · {tr("Day {day}", { day: sceneEvent.day })}</strong>
+                  <span>{describeAgent(sceneEvent, tr)}</span>
                 </div>}
               </div>
               <div className="room-legend" role="group" aria-label="Select workspace">
@@ -304,7 +316,7 @@ export default function Workspace() {
                 <p>{rooms.find((item) => item.name === room)?.description}</p>
                 {position && room === "Ledger Room" && <p>{pkr(position.cash_pkr)} available · {pkr(position.receivables_pkr)} outstanding</p>}
                 {position && room === "Business Floor" && <p>{position.model === "product" ? `${units} units in stock` : `${position.capacity_hours} hours available`}</p>}
-                {room === "Mentor Office" && latestActivity?.agent === "coach" && <p>{describeAgent(latestActivity, tr)}</p>}
+                {room === "Mentor Office" && latestActivity && eventOwner(latestActivity) === "Coach" && <p>{describeAgent(latestActivity, tr)}</p>}
               </div>}
             </section>
             <section className="panel activity-panel" id="activity" aria-labelledby="activity-title">
@@ -315,7 +327,9 @@ export default function Workspace() {
               <div className="activity-tabs" role="group" aria-label="Activity view">
                 <button type="button" aria-pressed={tab === "ledger"} onClick={() => setTab("ledger")}>{tr("Ledger")}</button>
                 <button type="button" aria-pressed={tab === "agents"} onClick={() => setTab("agents")}>{tr("Agent log")}</button>
+                {runId && <a className="quiet-button" href={`/api/runs/${runId}/log`} download>{tr("Export log")}</a>}
               </div>
+              {reviewing && <p role="status">{tr("Coach is reviewing…")}</p>}
               {tab === "ledger" ? <>
                 <ul className="ledger-entries">
                   {(active?.ledger ?? []).map((line) => <LedgerEntry key={line.id} line={line} />)}
@@ -323,9 +337,9 @@ export default function Workspace() {
                 </ul>
                 {position && <div className="ledger-footer"><span>{tr("Net profit to date")}</span><strong className={position.net_profit_pkr < 0 ? "negative" : ""}>{pkr(position.net_profit_pkr)}</strong></div>}
               </> : visibleActivity.length ? <ul className="ledger-entries" aria-label="Agent events">
-                {visibleActivity.slice(-10).reverse().map((event) => <li className="ledger-row" key={event.id}>
+                {visibleActivity.map((event) => <li className="ledger-row" key={event.id} data-event-id={event.id}>
                   <span className="ledger-icon blue"><Layers3 size={15}/></span>
-                  <span className="ledger-title"><strong>{tr(event.agent === "world" ? "World" : "Coach")} · {tr("Day {day}", { day: event.day })}</strong>
+                  <span className="ledger-title"><strong>{tr(eventOwner(event))} · {tr("Day {day}", { day: event.day })} · #{event.id}</strong>
                     <small>{describeAgent(event, tr)}</small>
                     {event.type === "agent_message" && event.claims.flatMap((claim) => claim.citations).map((cite) =>
                       <small key={cite.kind === "ledger" ? cite.entry_id : cite.day}>
@@ -370,16 +384,28 @@ export default function Workspace() {
   );
 }
 
-function describeAgent(event: AgentEvent, tr: ReturnType<typeof useLanguage>["tr"]) {
+function describeAgent(event: SceneEvent, tr: ReturnType<typeof useLanguage>["tr"]) {
   switch (event.type) {
     case "agent_call_started": return tr("Working…");
     case "tool_called": {
       const translated = tr(event.tool);
-      return translated === event.tool ? event.tool.replaceAll("_", " ") : translated;
+      const name = translated === event.tool ? event.tool.replaceAll("_", " ") : translated;
+      return `${name} · ${tr(event.input_summary)}${event.result_summary ? " → " + tr(event.result_summary) : ""}`;
     }
-    case "agent_message": return tr(event.summary);
-    case "validation_result": return tr(event.passed ? "Result verified" : event.detail ?? "Result could not be verified");
+    case "agent_message": return `${tr(event.summary)}${event.late ? " · " + tr("Late review") : ""}`;
+    case "validation_result": return [
+      tr(event.passed ? "Result verified" : event.detail ?? "Result could not be verified"),
+      event.model,
+      `${event.latency_ms} ms`,
+      event.http_status ? `HTTP ${event.http_status}` : undefined,
+    ].filter(Boolean).join(" · ");
     case "fallback_used": return tr("Scripted fallback · {reason}", { reason: tr(event.reason) });
+    case "engine_applied": return tr("Ledger updated");
+    case "day_advanced": return tr("Day {day} simulated", { day: event.day });
+    case "decision_required": return tr(event.card.dialogue);
+    case "decision_applied": return tr("Decision recorded") + " · " + event.decision.option_id;
+    case "report_progress": return tr("Report") + " · " + tr(event.stage) + " · " + event.percent + "%";
+    case "error": return tr(event.error.message);
   }
 }
 
@@ -406,10 +432,14 @@ function LedgerEntry({ line }: { line: Api["LedgerLine"] }) {
   </li>;
 }
 
-function LiteRooms({ units, position }: { units?: number; position?: Api["RunState"]["position"] }) {
+function LiteRooms({ units, position, event }: { units?: number; position?: Api["RunState"]["position"]; event?: SceneEvent }) {
+  const { tr } = useLanguage();
   const resources = position?.model === "service" ? `${position.capacity_hours} hours available` : units === undefined ? "Reading stock…" : `${units} units in stock`;
   const content = [resources, position ? pkr(position.cash_pkr) : "Reading the ledger…", "Market events", "Coach activity is in the agent log"];
   return <div className="lite-rooms" role="group" aria-label="Studio floor plan">
-    {rooms.map((entry, index) => <div key={entry.name}><span className={`room-dot ${entry.color}`} /><strong>{entry.name}</strong><small>{content[index]}</small></div>)}
+    {rooms.map((entry, index) => <div key={entry.name} data-event-id={event && eventRoom(event) === entry.name ? event.id : undefined}>
+      <span className={`room-dot ${entry.color}`} /><strong>{tr(entry.name)}</strong><small>{tr(content[index])}</small>
+      {event && eventRoom(event) === entry.name && <small>{describeAgent(event, tr)}</small>}
+    </div>)}
   </div>;
 }

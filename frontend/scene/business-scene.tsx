@@ -3,6 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Component, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Group, OrthographicCamera } from "three";
+import { eventRoom, type SceneEvent } from "./stream-events";
 
 type Vector = [number, number, number];
 type Room = "Business Floor" | "Ledger Room" | "Market Room" | "Mentor Office";
@@ -65,10 +66,10 @@ function Parcel({ at, color = "#b77c46", size = 0.39 }: { at: Vector; color?: st
   </group>;
 }
 
-function Person({ at, shirt, skin }: { at: Vector; shirt: string; skin: string }) {
+function Person({ at, shirt, skin, writing = false }: { at: Vector; shirt: string; skin: string; writing?: boolean }) {
   const arm = useRef<Group>(null);
   useFrame(({ clock }) => {
-    if (arm.current) arm.current.rotation.x = Math.sin(clock.elapsedTime * 2.4 + at[0] * 3) * 0.24;
+    if (arm.current) arm.current.rotation.x = Math.sin(clock.elapsedTime * (writing ? 7 : 2.4) + at[0] * 3) * (writing ? 0.5 : 0.24);
   });
   return <group position={at}>
     <Block at={[-0.102, 0.22, 0]} size={[0.17, 0.44, 0.18]} color="#29363b" />
@@ -134,7 +135,8 @@ function Studio({ units, day, service }: { units: number; day: number; service: 
   </group>;
 }
 
-function LedgerRoom() {
+function LedgerRoom({ event }: { event?: SceneEvent }) {
+  const writing = event?.type === "engine_applied" || event?.type === "decision_applied";
   return <group position={locations["Ledger Room"]}>
     <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#8b9bb0" />
     <Desk at={[-0.15, 0, -0.08]} width={2.16} />
@@ -143,14 +145,27 @@ function LedgerRoom() {
     {[0, 1, 2].map((i) => <Block key={i} at={[-0.28, 0.919, -0.03 + i * 0.075]} size={[0.16, 0.008, 0.014]} color="#ac9782" />)}
     <Block at={[0.49, 1.04, -0.26]} size={[0.66, 0.34, 0.41]} color="#45566c" />
     <Block at={[0.49, 1.08, -0.049]} size={[0.49, 0.14, 0.016]} color="#e8bc87" />
-    <Person at={[0.63, 0, -0.79]} shirt="#887ba5" skin="#b98762" />
+    <Person at={[0.63, 0, -0.79]} shirt="#887ba5" skin="#b98762" writing={writing} />
     <Block at={[-1.5, 0.45, -0.9]} size={[0.82, 0.9, 0.52]} color={walnut} />
     {[0.31, 0.58, 0.84].map((y) => <Block key={y} at={[-1.5, y, -0.63]} size={[0.66, 0.043, 0.024]} color="#d9b98a" />)}
     <Plant at={[-1.82, 0, 1.06]} />
   </group>;
 }
 
-function MarketRoom() {
+function MarketRoom({ event }: { event?: SceneEvent }) {
+  const visitor = useRef<Group>(null);
+  const elapsed = useRef(0);
+  const last = useRef(0);
+  useFrame((_, delta) => {
+    if (!visitor.current) return;
+    if (event?.id !== last.current) {
+      last.current = event?.id ?? 0;
+      elapsed.current = 0;
+    }
+    elapsed.current += delta;
+    const progress = event?.type === "decision_required" ? Math.min(elapsed.current / 0.8, 1) : 0;
+    visitor.current.position.z = progress * (locations["Business Floor"][2] - locations["Market Room"][2]);
+  });
   return <group position={locations["Market Room"]}>
     <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#8299b6" />
     <Block at={[0.1, 1.76, -1.47]} size={[2.86, 1.37, 0.095]} color={navy} />
@@ -160,16 +175,23 @@ function MarketRoom() {
     <Desk at={[0.08, 0, 0.04]} width={1.86} color="#bdab91" />
     <Block at={[-0.45, 0.91, 0.08]} size={[0.27, 0.1, 0.46]} color="#3b4d63" />
     <Block at={[0.28, 0.91, -0.02]} size={[0.47, 0.09, 0.33]} color="#ded8b9" />
-    <Person at={[0.52, 0, -0.77]} shirt="#7e9fbe" skin="#a27051" />
+    <group ref={visitor}>
+      <Person at={[0.52, 0, -0.77]} shirt="#7e9fbe" skin="#a27051" />
+      {event?.type === "decision_required" && <Block at={[0.75, 0.82, -0.5]} size={[0.23, 0.3, 0.03]} color={paper} />}
+    </group>
     <Plant at={[1.68, 0, -0.94]} />
   </group>;
 }
 
-function MentorOffice() {
+function MentorOffice({ event }: { event?: SceneEvent }) {
+  const progress = event?.type === "report_progress" ? event.percent / 100 : 0;
   return <group position={locations["Mentor Office"]}>
     <Block at={[0, 0.014, 0]} size={[4.55, 0.026, 3.32]} color="#a399af" />
     <Block at={[0.5, 1.69, -1.51]} size={[2.17, 1.18, 0.11]} color="#635a70" />
     <Block at={[0.5, 1.69, -1.44]} size={[2.02, 1.02, 0.04]} color="#e0d9cf" />
+    {progress > 0 && [0, 1, 2].map((row) => <Block key={row}
+      at={[-0.3 + progress * 0.65, 1.92 - row * 0.24, -1.40]}
+      size={[Math.max(0.02, progress * 1.3), 0.055, 0.02]} color="#776f88" />)}
     <Block at={[1.14, 1.93, -1.40]} size={[0.32, 0.29, 0.025]} color="#bd9972" rotation={0.11} />
     <Block at={[1.13, 1.52, -1.40]} size={[0.29, 0.3, 0.025]} color="#ad9eaf" rotation={-0.10} />
     <Block at={[-1.53, 0.83, -1.12]} size={[0.79, 1.65, 0.49]} color={walnut} />
@@ -183,21 +205,23 @@ function MentorOffice() {
   </group>;
 }
 
-type Packet = { id: number; agent: "world" | "coach" };
-
-function MarketPacket({ packet }: { packet?: Packet }) {
+function EventPacket({ event }: { event?: SceneEvent }) {
   const object = useRef<Group>(null);
   const last = useRef<number>(0);
   const elapsed = useRef(1);
   useFrame((_, delta) => {
-    if (!object.current || !packet) return;
-    if (last.current !== packet.id) {
-      last.current = packet.id;
+    if (!object.current) return;
+    if (!event) {
+      object.current.visible = false;
+      return;
+    }
+    if (last.current !== event.id) {
+      last.current = event.id;
       elapsed.current = 0;
     }
     elapsed.current += delta;
     const progress = Math.min(elapsed.current / 0.9, 1);
-    const destination = locations[packet.agent === "world" ? "Market Room" : "Mentor Office"];
+    const destination = locations[eventRoom(event)];
     object.current.visible = progress < 1;
     object.current.position.set(destination[0] * progress, 1.45 + Math.sin(Math.PI * progress) * 0.3, destination[2] * progress);
     object.current.rotation.y += delta * 4;
@@ -207,8 +231,8 @@ function MarketPacket({ packet }: { packet?: Packet }) {
   </group>;
 }
 
-function Cutaway({ units, day, service, packet, onRoom }: {
-  units: number; day: number; service: boolean; packet?: Packet; onRoom: (room: Room) => void;
+function Cutaway({ units, day, service, event, onRoom }: {
+  units: number; day: number; service: boolean; event?: SceneEvent; onRoom: (room: Room) => void;
 }) {
   return <group>
     <Block at={[0, -0.51, 0]} size={[10.95, 0.22, 8.64]} color="#29394c" />
@@ -228,11 +252,11 @@ function Cutaway({ units, day, service, packet, onRoom }: {
       <Block at={[x, 1.67, -3.84]} size={[0.046, 0.84, 0.025]} color="#ad916b" />
       <Block at={[x, 1.67, -3.84]} size={[0.83, 0.043, 0.025]} color="#ad916b" />
     </group>)}
-    <group onClick={(event) => { event.stopPropagation(); onRoom("Mentor Office"); }}><MentorOffice /></group>
-    <group onClick={(event) => { event.stopPropagation(); onRoom("Market Room"); }}><MarketRoom /></group>
-    <group onClick={(event) => { event.stopPropagation(); onRoom("Ledger Room"); }}><LedgerRoom /></group>
+    <group onClick={(click) => { click.stopPropagation(); onRoom("Mentor Office"); }}><MentorOffice event={event} /></group>
+    <group onClick={(click) => { click.stopPropagation(); onRoom("Market Room"); }}><MarketRoom event={event} /></group>
+    <group onClick={(click) => { click.stopPropagation(); onRoom("Ledger Room"); }}><LedgerRoom event={event} /></group>
     <group onClick={(event) => { event.stopPropagation(); onRoom("Business Floor"); }}><Studio units={units} day={day} service={service} /></group>
-    <MarketPacket packet={packet} />
+    <EventPacket event={event} />
   </group>;
 }
 
@@ -284,20 +308,20 @@ class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export default function BusinessScene({ units, room, day, tour, service, packet, onRoom, fallback }: {
+export default function BusinessScene({ units, room, day, tour, service, event, onRoom, fallback }: {
   units: number; room?: Room; day: number; tour: boolean; service: boolean;
-  packet?: Packet; onRoom: (room: Room) => void; fallback: ReactNode;
+  event?: SceneEvent; onRoom: (room: Room) => void; fallback: ReactNode;
 }) {
   const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   return <SceneBoundary fallback={fallback}>
-    <Canvas shadows="soft" orthographic frameloop={reduced ? "demand" : "always"} dpr={[1, 1.4]} fallback={fallback} aria-hidden="true">
+    <Canvas shadows="percentage" orthographic frameloop={reduced ? "demand" : "always"} dpr={[1, 1.4]} fallback={fallback} aria-hidden="true">
       <View room={room} tour={tour && !reduced} />
       <hemisphereLight color="#fff3db" groundColor="#6b798f" intensity={2.2} />
       <directionalLight position={[-3, 8, 5]} color="#ffe4bc" intensity={2.8} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8}
         shadow-camera-top={8} shadow-camera-bottom={-8} shadow-normalBias={0.026} />
       <directionalLight position={[6, 4, -4]} color="#9eb6e1" intensity={0.8} />
-      <Cutaway units={units} day={day} service={service} packet={reduced ? undefined : packet} onRoom={onRoom} />
+      <Cutaway units={units} day={day} service={service} event={event} onRoom={onRoom} />
     </Canvas>
   </SceneBoundary>;
 }
