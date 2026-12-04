@@ -4,7 +4,8 @@ from collections.abc import Callable, Sequence
 from typing import Any, cast
 from uuid import UUID
 
-from google.api_core.exceptions import NotFound
+from google.api_core.exceptions import Aborted, NotFound
+from google.api_core.retry import Retry, if_exception_type
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 from pydantic import TypeAdapter
@@ -23,6 +24,9 @@ service_snapshots = TypeAdapter(list[service.ServiceSnapshot])
 decisions_schema = TypeAdapter(list[DecisionSaved])
 ledger_schema = TypeAdapter(list[LedgerLine])
 event_schema = TypeAdapter(StreamEvent)
+retry_aborted_read = Retry(
+    predicate=if_exception_type(Aborted), initial=0.02, maximum=0.1, timeout=0.6
+)
 
 
 def pack(run: SimulationRun) -> bytes:
@@ -180,7 +184,9 @@ class FirestoreRuns(SimulationRuns):
                 self._save(transaction, run, payload, before, count)
             return result
 
-        return cast(T, write(self.client.transaction()))
+        # The SDK retries an aborted commit. An abort during the transaction read
+        # also needs a fresh transaction so the operation can read current state.
+        return cast(T, retry_aborted_read(lambda: write(self.client.transaction()))())
 
     def events(self, identifier: UUID, after: int) -> list[StreamEvent]:
         collection = self.runs.document(str(identifier)).collection("bizsim_events")

@@ -1,6 +1,10 @@
 import unittest
 from os import getenv
-from uuid import uuid4
+from unittest.mock import patch
+from uuid import UUID, uuid4
+
+from google.api_core.exceptions import Aborted
+from google.cloud import firestore
 
 from backend.app.firestore_runs import FirestoreRuns, pack, unpack
 from backend.app.product_runs import SimulationRun, StaleDay, active_lease, initial
@@ -34,6 +38,31 @@ class FirestoreArchiveTests(unittest.TestCase):
 
 @unittest.skipUnless(getenv("FIRESTORE_EMULATOR_HOST"), "Requires the Firestore emulator")
 class FirestoreEmulatorTests(unittest.TestCase):
+    def test_aborted_archive_read_retries_and_commits_once(self) -> None:
+        store = FirestoreRuns(getenv("FIREBASE_PROJECT_ID", "demo-bizsim"))
+        blueprint = store.save_blueprint(PRODUCT.blueprint)
+        run = store.create(RunRequest(blueprint_id=blueprint.id, seed=2026))
+        load = store._load
+        count = 0
+
+        def read(
+            identifier: UUID, transaction: firestore.Transaction
+        ) -> tuple[SimulationRun, bytes, int]:
+            nonlocal count
+            count += 1
+            if count == 1:
+                raise Aborted("Contended read")  # type: ignore[no-untyped-call]
+            return load(identifier, transaction)
+
+        with store.reserve(run.id, 0):
+            with patch.object(store, "_load", side_effect=read):
+                result = store.advance(run.id, 0)
+        self.assertEqual(count, 2)
+        self.assertEqual(result.run.day, 1)
+        self.assertEqual(
+            [event.type for event in store.events(run.id, 0)], ["engine_applied", "day_advanced"]
+        )
+
     def test_run_and_event_cursor_persist_across_clients(self) -> None:
         project = getenv("FIREBASE_PROJECT_ID", "demo-bizsim")
         first, second = FirestoreRuns(project), FirestoreRuns(project)
