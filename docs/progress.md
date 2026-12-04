@@ -98,3 +98,13 @@ METRICS: Full-run p95 values 4.44 s, 6.02 s, and 6.00 s. Timeouts 9/51. World li
 BLOCKERS: Cloud Run rejected the minimum-instance and CPU update because billing is disabled. The live Gemini results miss the latency, timeout, and live-rate targets.
 NEXT: Restore billing, apply the Cloud Run settings, and rerun the three-run acceptance check before Wave 2.
 ```
+
+```text
+TASK: T6 hosted acceptance
+DONE: Deploy the tagged Cloud Run candidate with Vertex AI, one warm instance, CPU boost, and request-based CPU. Use read-only Firestore snapshots and publish each agent result in one transaction. Complete three 30-day hosted runs.
+FILES: .env.example, backend/agents/, backend/app/firestore_runs.py, backend/app/product_runs.py, backend/tests/test_agent_latency.py, backend/tests/test_firestore.py, scripts/agent_run_probe.py, scripts/hosted_agent_probe.py, docs/decisions.md, docs/release.md
+TESTS: Pass. 40 backend tests with the Firestore emulator. Ruff, mypy, frontend lint, and contract and TypeScript checks passed. All three hosted runs completed every scheduled checkpoint and met the aggregate thresholds.
+METRICS: 1,516 ms Gemini p95 across 42 attempts. 1 timeout (2.38%). World 20/21 live (95.24%). Coach 21/21 live (100%). Maximum engine-only HTTP time 1,328 ms. Run 3 p95 was 6,002 ms due to the single timeout.
+BLOCKERS: None for the Wave 1 acceptance check.
+NEXT: Add the World event deck, decision cards, verified Coach reviews, and idea-specific assumptions in Wave 2.
+```
