@@ -124,9 +124,9 @@ TASK: T4
 DONE: Schedule weekly debriefs and decision reviews. Verify every cited metric against tool output and compute alternatives by deterministic replay.
 FILES: backend/agents/coach_claims.py, backend/agents/coach_review.py, backend/agents/coach_tools.py, backend/app/alternatives.py, backend/tests/agent_eval.py, scripts/wave2_probe.py
 TESTS: Pass. 15 evaluation cases and three hosted runs.
-METRICS: 35/36 reviews validated without fallback (97.2%). All 36 claims matched numeric tool evidence. The same-seed service rerun used 12 cached results. The hosted sample recorded 29 model attempts with 4 timeouts and 6,004 ms p95.
-BLOCKERS: The hosted sample missed the Wave 1 Gemini latency and timeout targets. The candidate remains on a test URL.
-NEXT: Compare the fresh-seed rerun with the Wave 1 targets.
+METRICS: The first sample passed 35/36 reviews without fallback and recorded 4 timeouts in 29 model attempts at 6,004 ms p95. The fresh-seed rerun passed 36/36 reviews without fallback with 22 live and 14 cached results. All 36 claims matched exact tool values. It recorded zero timeouts in 24 model attempts at 1,958 ms p95. The slowest advance took 1,430 ms.
+BLOCKERS: None for the T4 acceptance checks. The candidate remains on a test URL.
+NEXT: Reuse the claim validator for the Report v2 narrative.
 ```
 
 ```text
