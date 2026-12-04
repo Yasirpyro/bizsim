@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 from random import Random
 from uuid import UUID, uuid5
 
+from backend.engine.economics import assumption, inflated, owner_draw
 from backend.engine.errors import RuleViolation as RuleViolation
 from backend.engine.opportunities import pause_ads, scenario_id
 from backend.scenarios.config import ProductScenario
@@ -46,6 +47,7 @@ class Snapshot:
     payables: tuple[Settlement, ...] = ()
     return_case: ReturnCase | None = None
     return_cases_enabled: bool = False
+    realistic_economics: bool = False
 
 
 def start(blueprint: ProductBlueprint, scenario: ProductScenario) -> Snapshot:
@@ -78,17 +80,21 @@ def start(blueprint: ProductBlueprint, scenario: ProductScenario) -> Snapshot:
         position=position,
         prices={sku: offer.price_pkr for sku, offer in products.items()},
         marketing={"paid_ads": blueprint.marketing_cost_pkr},
-        cod_share_bps=scenario.cod_share_bps,
+        cod_share_bps=assumption(blueprint, "cod_share_bps", scenario.cod_share_bps, 0, BPS),
         return_cases_enabled=True,
+        realistic_economics=True,
     )
 
 
 class DayLedger:
-    def __init__(self, run_id: UUID, day: int, position: Finance) -> None:
+    def __init__(
+        self, run_id: UUID, day: int, position: Finance, *, record_ids: bool = True
+    ) -> None:
         self.run_id = run_id
         self.day = day
         self.cash = position.cash_pkr
         self.lines: list[LedgerLine] = []
+        self.record_ids = record_ids
 
     def record(
         self, description: str, *, cash: int = 0, revenue: int = 0, cogs: int = 0, opex: int = 0
@@ -96,7 +102,11 @@ class DayLedger:
         self.cash += cash
         self.lines.append(
             LedgerLine(
-                id=uuid5(self.run_id, f"{self.day}:{len(self.lines)}"),
+                id=(
+                    uuid5(self.run_id, f"{self.day}:{len(self.lines)}")
+                    if self.record_ids
+                    else UUID(int=(self.day << 32) + len(self.lines))
+                ),
                 day=self.day,
                 description=description,
                 cash_change_pkr=cash,
@@ -174,17 +184,25 @@ def advance(
     run_id: UUID,
     actions: list[Action],
     demand_bps: int = BPS,
+    record_ids: bool = True,
 ) -> tuple[Snapshot, list[LedgerLine]]:
     if previous.day >= 30:
         raise RuleViolation("This run already finished.")
+    if not previous.realistic_economics:
+        scenario = scenario.model_copy(update={"courier_delay_days": 3, "packaging_cost_pkr": 0})
     day = previous.day + 1
-    ledger = DayLedger(run_id, day, previous.position)
+    ledger = DayLedger(run_id, day, previous.position, record_ids=record_ids)
     receivables = settle(previous.receivables, ledger, incoming=True)
     payables = settle(previous.payables, ledger, incoming=False)
     operations = Operations(
         stock=previous.position.stock.copy(),
         prices=previous.prices.copy(),
-        costs={offer.id: offer.unit_cost_pkr for offer in blueprint.products},
+        costs={
+            offer.id: inflated(offer.unit_cost_pkr, scenario.cost_inflation_bps)
+            if previous.realistic_economics
+            else offer.unit_cost_pkr
+            for offer in blueprint.products
+        },
         marketing=previous.marketing.copy(),
         cod_share_bps=previous.cod_share_bps,
         payables=payables,
@@ -219,7 +237,13 @@ def advance(
         ledger.record("Marketing spend", cash=-marketing, opex=marketing)
     for expense, cost in blueprint.operating_costs_pkr.items():
         if cost:
+            if previous.realistic_economics:
+                cost = inflated(assumption(blueprint, expense, cost), scenario.cost_inflation_bps)
             ledger.record(f"Operating cost: {expense}", cash=-cost, opex=cost)
+    if previous.realistic_economics:
+        draw = owner_draw(blueprint, day)
+        if draw:
+            ledger.record("Owner living cost", cash=-draw, opex=draw)
     random = Random((seed << 8) | day)
     return_case = sell(
         operations, blueprint, scenario, ledger, random, marketing, receivables, demand_bps
@@ -263,14 +287,22 @@ def sell(
     demand_bps: int,
 ) -> ReturnCase | None:
     demand = demand_bps
-    delay = scenario.courier_delay_days
+    delay = scenario.courier_delay_days + scenario.extra_payment_delay_days
     for event in scenario.events:
         if event.day == ledger.day:
             demand = demand * event.demand_bps // BPS
             delay += event.courier_delay_days
             ledger.record(event.title)
 
-    traffic = scenario.organic_visits + marketing // scenario.cost_per_paid_visit_pkr
+    organic = (
+        assumption(blueprint, "organic_visits", scenario.organic_visits)
+        if scenario.organic_visits
+        else 0
+    )
+    visit_cost = assumption(
+        blueprint, "cost_per_paid_visit_pkr", scenario.cost_per_paid_visit_pkr, 1
+    )
+    traffic = organic + marketing // visit_cost
     noise = BPS + random.randint(-scenario.demand_noise_bps, scenario.demand_noise_bps)
     eligible = sorted(sku for sku, stock in operations.stock.items() if stock)
     if not eligible:
@@ -279,16 +311,22 @@ def sell(
     total_price = sum(operations.prices[sku] for sku in eligible)
     base_price = sum(base_prices[sku] for sku in eligible)
     price_effect = min(15_000, BPS * (base_price + 1) // (total_price + 1))
-    attempted = traffic * scenario.conversion_bps * demand * noise * price_effect // BPS**4
+    conversion = assumption(blueprint, "conversion_bps", scenario.conversion_bps, 0, BPS)
+    quality = assumption(blueprint, "quality_bps", scenario.quality_bps, 0, BPS)
+    attempted = traffic * conversion * demand * noise * price_effect * quality // BPS**5
     dispatches = min(attempted, sum(operations.stock.values()))
     prepaid_revenue = cod_revenue = cogs = returned = 0
     return_case = None
     available = operations.stock.copy()
+    cod_return_bps = assumption(blueprint, "cod_return_bps", scenario.cod_return_bps, 0, BPS)
+    prepaid_return_bps = assumption(
+        blueprint, "prepaid_return_bps", scenario.prepaid_return_bps, 0, BPS
+    )
     for _ in range(dispatches):
         sku = random.choice([item for item in eligible if available[item]])
         available[sku] -= 1
         cod = random.randrange(BPS) < operations.cod_share_bps
-        return_chance = scenario.cod_return_bps if cod else scenario.prepaid_return_bps
+        return_chance = cod_return_bps if cod else prepaid_return_bps
         if random.randrange(BPS) < return_chance:
             returned += 1
             if return_case is None:
@@ -297,13 +335,19 @@ def sell(
         operations.stock[sku] -= 1
         cogs += operations.costs[sku]
         if cod:
-            cod_revenue += operations.prices[sku]
+            cod_revenue += operations.prices[sku] * scenario.price_realization_bps // BPS
         else:
-            prepaid_revenue += operations.prices[sku]
+            prepaid_revenue += operations.prices[sku] * scenario.price_realization_bps // BPS
 
     if dispatches:
         delivery = dispatches * blueprint.delivery_cost_pkr
         ledger.record("Courier dispatch fees", cash=-delivery, opex=delivery)
+        packaging = dispatches * inflated(
+            assumption(blueprint, "packaging_cost_pkr", scenario.packaging_cost_pkr),
+            scenario.cost_inflation_bps,
+        )
+        if packaging:
+            ledger.record("Order packaging", cash=-packaging, opex=packaging)
     if dispatches > returned:
         ledger.record(
             "Orders fulfilled",

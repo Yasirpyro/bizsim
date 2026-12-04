@@ -58,3 +58,13 @@ METRICS: All 7 requested models and all 3 new stream events appear in OpenAPI.
 BLOCKERS: None.
 NEXT: Start T1, T2, T6, and T8 in parallel.
 ```
+
+```text
+TASK: T1
+DONE: Add the owner draw, itemized costs, staged service sales, project capacity, payment risks, and product delivery costs. Save editable assumptions. Preserve earlier runs.
+FILES: backend/engine/economics.py, backend/engine/product.py, backend/engine/service.py, backend/scenarios/, backend/tests/test_economics.py, frontend/app/blueprint-editor.tsx, docs/calibration.md
+TESTS: 6 economics tests passed. The 390px and 1440px blueprint checks passed.
+METRICS: Baseline margin −0.13%. Profit chance 40%. Payback day 25. Owner draw PKR 40,000.
+BLOCKERS: None.
+NEXT: Verify T2 and the remaining Wave 1 tasks.
+```

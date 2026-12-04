@@ -8,6 +8,13 @@ import "./editor.css";
 
 export type Blueprint = Api["ProductBlueprint"] | Api["ServiceBlueprint"];
 
+const costLabels: Record<string, string> = {
+  tools_software: "Tools and software",
+  internet_power: "Internet and backup power",
+  studio: "Studio",
+  packing: "Packing",
+};
+
 export function NumberField({ label, value, onChange, min = 0, max, step = 1, assumption }: {
   label: string; value: number; onChange: (value: number) => void;
   min?: number; max?: number; step?: number; assumption?: string;
@@ -35,6 +42,13 @@ export default function BlueprintEditor({ initial, onStart }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const assumption = (field: string) => draft.assumptions.find((item) => item.field === field)?.source_type ?? "assumption";
+  const editableAssumption = (key: string) => draft.assumption_items?.find((item) => item.key === key);
+  const ownerDraw = editableAssumption("owner_draw_pkr");
+  const platformFee = editableAssumption("platform_fee_bps");
+
+  function updateAssumption(key: string, value: number) {
+    return draft.assumption_items?.map((item) => item.key === key ? { ...item, value, source: "user" as const } : item);
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,9 +81,25 @@ export default function BlueprintEditor({ initial, onStart }: {
       </fieldset>
       <fieldset disabled={busy}>
         <legend>{tr("Operating costs (PKR)")}</legend>
-        <div className="editor-fields">{Object.entries(draft.operating_costs_pkr).map(([name, amount]) =>
-          <NumberField key={name} label={name} value={amount} assumption={assumption("operating_costs_pkr")}
-            onChange={(value) => setDraft({ ...draft, operating_costs_pkr: { ...draft.operating_costs_pkr, [name]: value } })} />)}</div>
+        <div className="editor-fields">
+          <NumberField label="Monthly owner draw (PKR)" value={ownerDraw?.value ?? draft.owner_draw_pkr ?? 40_000}
+            min={ownerDraw?.low} max={ownerDraw?.high} assumption={ownerDraw?.source === "user" ? undefined : "assumption"}
+            onChange={(owner_draw_pkr) => setDraft({
+              ...draft,
+              owner_draw_pkr,
+              assumption_items: updateAssumption("owner_draw_pkr", owner_draw_pkr),
+            })} />
+          {Object.entries(draft.operating_costs_pkr).map(([name, amount]) => {
+            const item = editableAssumption(name);
+            return <NumberField key={name} label={costLabels[name] ?? name} value={item?.value ?? amount}
+              min={item?.low} max={item?.high} assumption={item?.source === "user" ? undefined : assumption("operating_costs_pkr")}
+              onChange={(value) => setDraft({
+                ...draft,
+                operating_costs_pkr: { ...draft.operating_costs_pkr, [name]: value },
+                assumption_items: updateAssumption(name, value),
+              })} />;
+          })}
+        </div>
       </fieldset>
       {draft.model === "product" ? <>
         {draft.products.map((offer, index) => {
@@ -106,9 +136,16 @@ export default function BlueprintEditor({ initial, onStart }: {
         <div className="editor-fields">
           <NumberField label="Daily capacity (hours)" value={draft.daily_capacity_hours} assumption={assumption("daily_capacity_hours")}
             onChange={(daily_capacity_hours) => setDraft({ ...draft, daily_capacity_hours })} />
-          <NumberField label="Platform fee (%)" value={draft.platform_fee_bps / 100} max={100} step={0.01}
-            assumption={assumption("platform_fee_bps")}
-            onChange={(value) => setDraft({ ...draft, platform_fee_bps: Math.round(value * 100) })} />
+          <NumberField label="Platform fee (%)" value={(platformFee?.value ?? draft.platform_fee_bps) / 100}
+            min={(platformFee?.low ?? 0) / 100} max={(platformFee?.high ?? 2000) / 100} step={0.01}
+            assumption={platformFee?.source === "user" ? undefined : assumption("platform_fee_bps")}
+            onChange={(value) => {
+              const platform_fee_bps = Math.round(value * 100);
+              setDraft({
+                ...draft, platform_fee_bps,
+                assumption_items: updateAssumption("platform_fee_bps", platform_fee_bps),
+              });
+            }} />
         </div>
       </>}
       {error && <div role="alert" className="error-state">{tr(error)}</div>}

@@ -18,8 +18,9 @@
     ],
     "daily_capacity_hours": 8,
     "operating_costs_pkr": {
-      "studio": 500,
-      "software": 230
+      "tools_software": 230,
+      "internet_power": 200,
+      "studio": 300
     },
     "marketing_cost_pkr": 350,
     "platform_fee_bps": 750,
@@ -57,13 +58,196 @@
     ],
     "constraints": [
       "Only completed work generates revenue. Cash follows payment terms."
+    ],
+    "owner_draw_pkr": 40000,
+    "assumption_items": [
+      {
+        "key": "owner_draw_pkr",
+        "value": 40000,
+        "low": 0,
+        "high": 200000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "price_pkr",
+        "value": 13500,
+        "low": 0,
+        "high": 1000000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "tools_software",
+        "value": 230,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "internet_power",
+        "value": 200,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "studio",
+        "value": 300,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "marketing_cost_pkr",
+        "value": 350,
+        "low": 0,
+        "high": 50000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "leads_per_week",
+        "value": 3,
+        "low": 0,
+        "high": 50,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "proposal_bps",
+        "value": 5000,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "win_bps",
+        "value": 2500,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "cost_per_paid_lead_pkr",
+        "value": 650,
+        "low": 100,
+        "high": 20000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "advance_share_bps",
+        "value": 3000,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "client_default_bps",
+        "value": 800,
+        "low": 0,
+        "high": 2500,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "balance_delay_days",
+        "value": 15,
+        "low": 0,
+        "high": 60,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "platform_fee_bps",
+        "value": 750,
+        "low": 0,
+        "high": 2000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "active_clients",
+        "value": 0,
+        "low": 0,
+        "high": 20,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "project_min_days",
+        "value": 5,
+        "low": 1,
+        "high": 30,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "project_max_days",
+        "value": 10,
+        "low": 5,
+        "high": 30,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "sales_cycle_min_days",
+        "value": 3,
+        "low": 1,
+        "high": 30,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "sales_cycle_max_days",
+        "value": 10,
+        "low": 3,
+        "high": 30,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "contractor_cost_per_hour_pkr",
+        "value": 1200,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      }
     ]
   },
   "capital_min_pkr": 20000,
   "capital_max_pkr": 500000,
   "organic_leads": 3,
-  "cost_per_paid_lead_pkr": 500,
-  "win_bps": 3600,
+  "cost_per_paid_lead_pkr": 650,
+  "win_bps": 2500,
   "contractor_cost_per_hour_pkr": 1200,
   "milestone_delay_days": 5,
   "events": [
@@ -79,7 +263,45 @@
     }
   ],
   "sources": {
-    "capital": "PRD proposed bounds. Simulated assumption.",
-    "demand": "Demo calibration. Simulated assumption."
-  }
+    "capital": "TUNE. Simulated assumption. Calibration pending.",
+    "demand": "TUNE. Simulated assumption. Calibration pending.",
+    "capital_min_pkr": "TUNE. Source: assumption. Starting calibration value.",
+    "capital_max_pkr": "TUNE. Source: assumption. Starting calibration value.",
+    "organic_leads": "TUNE. Source: assumption. Starting calibration value.",
+    "cost_per_paid_lead_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "win_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "contractor_cost_per_hour_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "milestone_delay_days": "TUNE. Source: assumption. Starting calibration value.",
+    "weekly_leads": "TUNE. Source: assumption. Starting calibration value.",
+    "proposal_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "sales_cycle_min_days": "TUNE. Source: assumption. Editable in the blueprint.",
+    "sales_cycle_max_days": "TUNE. Source: assumption. Editable in the blueprint.",
+    "project_min_days": "TUNE. Source: assumption. Editable in the blueprint.",
+    "project_max_days": "TUNE. Source: assumption. Editable in the blueprint.",
+    "advance_share_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "balance_delay_days": "TUNE. Source: assumption. Editable in the blueprint.",
+    "client_default_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "late_payment_bps": "TUNE. Source: assumption. Starting calibration value.",
+    "late_payment_days": "TUNE. Source: assumption. Starting calibration value.",
+    "owner_draw_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "price_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "tools_software": "TUNE. Source: assumption. Editable in the blueprint.",
+    "internet_power": "TUNE. Source: assumption. Editable in the blueprint.",
+    "studio": "TUNE. Source: assumption. Editable in the blueprint.",
+    "marketing_cost_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "leads_per_week": "TUNE. Source: assumption. Editable in the blueprint.",
+    "platform_fee_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "active_clients": "TUNE. Source: assumption. Editable in the blueprint."
+  },
+  "weekly_leads": 3,
+  "proposal_bps": 5000,
+  "sales_cycle_min_days": 3,
+  "sales_cycle_max_days": 10,
+  "project_min_days": 5,
+  "project_max_days": 10,
+  "advance_share_bps": 3000,
+  "balance_delay_days": 15,
+  "client_default_bps": 800,
+  "late_payment_bps": 2000,
+  "late_payment_days": 10
 }

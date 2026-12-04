@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 from random import Random
 from uuid import UUID
 
+from backend.engine.economics import assumption, inflated, owner_draw
 from backend.engine.errors import RuleViolation
 from backend.engine.opportunities import SERVICE_ISSUES, ServiceIssue, pause_ads, scenario_id
 from backend.engine.product import BPS, DayLedger, Settlement, settle
@@ -29,6 +30,16 @@ class Booking:
     revenue_pkr: int
     cost_pkr: int
     terms: PaymentTerms
+    remaining_hours: int | None = None
+    advance_paid_pkr: int = 0
+    defaulted: bool = False
+    late_days: int = 0
+
+
+@dataclass(frozen=True)
+class Proposal:
+    due_day: int
+    service_id: str
 
 
 def client_offer(blueprint: ServiceBlueprint, day: int) -> ServiceOffer | None:
@@ -50,6 +61,8 @@ class ServiceSnapshot:
     bookings: tuple[Booking, ...] = ()
     reputation_bps: int = BPS
     client_events: bool = False
+    realistic_economics: bool = False
+    pipeline: tuple[Proposal, ...] = ()
 
 
 def outstanding_issue(previous: ServiceSnapshot) -> ServiceIssue | None:
@@ -89,7 +102,22 @@ def start(blueprint: ServiceBlueprint, scenario: ServiceScenario) -> ServiceSnap
         blueprint.marketing_cost_pkr,
         "milestone",
         blueprint.daily_capacity_hours,
+        bookings=tuple(
+            Booking(
+                scenario.project_min_days,
+                offer.hours_per_unit,
+                offer.price_pkr
+                if offer.pricing == "fixed"
+                else offer.price_pkr * offer.hours_per_unit,
+                offer.unit_cost_pkr,
+                "milestone",
+                remaining_hours=offer.hours_per_unit,
+            )
+            for index in range(assumption(blueprint, "active_clients", 0, 0, 20))
+            for offer in [blueprint.services[index % len(blueprint.services)]]
+        ),
         client_events=True,
+        realistic_economics=True,
     )
 
 
@@ -102,11 +130,14 @@ def advance(
     run_id: UUID,
     actions: list[Action],
     demand_bps: int = BPS,
+    record_ids: bool = True,
 ) -> tuple[ServiceSnapshot, list[LedgerLine]]:
     if previous.day >= 30:
         raise RuleViolation("This run already finished.")
+    if not previous.realistic_economics:
+        scenario = scenario.model_copy(update={"cost_per_paid_lead_pkr": 500, "win_bps": 3600})
     day = previous.day + 1
-    ledger = DayLedger(run_id, day, previous.position)
+    ledger = DayLedger(run_id, day, previous.position, record_ids=record_ids)
     invoices = list(previous.receivables)
     issue = outstanding_issue(previous)
     response = next(
@@ -143,6 +174,10 @@ def advance(
     budget, terms = previous.budget, previous.terms
     owner, contractor = previous.owner_hours, previous.contractor_hours
     rate = scenario.contractor_cost_per_hour_pkr
+    if previous.realistic_economics:
+        rate = inflated(
+            assumption(blueprint, "contractor_cost_per_hour_pkr", rate), scenario.cost_inflation_bps
+        )
     bookings = list(previous.bookings)
     offer = client_offer(blueprint, day)
     pause = False
@@ -200,7 +235,13 @@ def advance(
         ledger.record("Marketing spend", cash=-spending, opex=spending)
     for expense, cost in blueprint.operating_costs_pkr.items():
         if cost:
+            if previous.realistic_economics:
+                cost = inflated(assumption(blueprint, expense, cost), scenario.cost_inflation_bps)
             ledger.record(f"Operating cost: {expense}", cash=-cost, opex=cost)
+    if previous.realistic_economics:
+        draw = owner_draw(blueprint, day)
+        if draw:
+            ledger.record("Owner living cost", cash=-draw, opex=draw)
 
     random = Random((seed << 8) | day)
     for event in scenario.events:
@@ -221,6 +262,18 @@ def advance(
         )
     outstanding: list[Booking] = []
     for booking in bookings:
+        if booking.remaining_hours is not None:
+            worked = min(booking.remaining_hours, available)
+            available -= worked
+            booking = replace(booking, remaining_hours=booking.remaining_hours - worked)
+            if booking.due_day > day or booking.remaining_hours:
+                outstanding.append(booking)
+                if booking.due_day <= day:
+                    reputation = max(5000, reputation - 200)
+                    ledger.record("Client project delayed by capacity")
+                continue
+            deliver_project(ledger, blueprint, scenario, booking, receivables)
+            continue
         if booking.due_day > day or booking.hours > available:
             outstanding.append(booking)
             if booking.due_day <= day:
@@ -228,6 +281,13 @@ def advance(
             continue
         available -= booking.hours
         deliver(ledger, blueprint, scenario, booking, receivables, "Booked client work delivered")
+    pipeline = list(previous.pipeline)
+    if previous.realistic_economics:
+        pipeline, won = sales_pipeline(
+            previous, blueprint, scenario, random, ledger, prices, terms, spending, demand_bps
+        )
+        outstanding.extend(won)
+        leads = 0
     min_hours = min(offer.hours_per_unit for offer in blueprint.services)
     for _ in range(leads):
         if available < min_hours:
@@ -270,6 +330,8 @@ def advance(
             tuple(outstanding),
             reputation,
             previous.client_events,
+            previous.realistic_economics,
+            tuple(pipeline),
         ),
         ledger.lines,
     )
@@ -331,3 +393,118 @@ def payment(revenue: int, terms: PaymentTerms, milestone: int) -> tuple[int, int
     if terms == "milestone":
         return revenue // 2, milestone
     return 0, 15 if terms == "net_15" else 30
+
+
+def sales_pipeline(
+    previous: ServiceSnapshot,
+    blueprint: ServiceBlueprint,
+    scenario: ServiceScenario,
+    random: Random,
+    ledger: DayLedger,
+    prices: dict[str, int],
+    terms: PaymentTerms,
+    spending: int,
+    demand_bps: int,
+) -> tuple[list[Proposal], list[Booking]]:
+    day = ledger.day
+    offers = {offer.id: offer for offer in blueprint.services}
+    proposals: list[Proposal] = []
+    won: list[Booking] = []
+    win = assumption(blueprint, "win_bps", scenario.win_bps, 0, BPS)
+    quality = assumption(blueprint, "quality_bps", scenario.quality_bps, 0, BPS)
+    default = assumption(blueprint, "client_default_bps", scenario.client_default_bps, 0, BPS)
+    duration = assumption(blueprint, "project_duration_days", 0, 0, 30)
+    for proposal in previous.pipeline:
+        if proposal.due_day > day:
+            proposals.append(proposal)
+            continue
+        offer = offers[proposal.service_id]
+        price = prices[offer.id]
+        price_effect = min(15_000, (offer.price_pkr + 1) * BPS // (price + 1))
+        threshold = min(BPS, win * quality * price_effect // BPS**2)
+        if random.randrange(BPS) >= threshold:
+            ledger.record("Client proposal declined")
+            continue
+        amount = price if offer.pricing == "fixed" else price * offer.hours_per_unit
+        amount = amount * scenario.price_realization_bps // BPS
+        advance_bps = assumption(blueprint, "advance_share_bps", scenario.advance_share_bps, 0, BPS)
+        if terms == "advance":
+            advance_bps = BPS
+        if terms in {"net_15", "net_30"}:
+            advance_bps = 0
+        paid = amount * advance_bps // BPS
+        if paid:
+            ledger.record("Client advance received", cash=paid)
+        project_low = assumption(blueprint, "project_min_days", scenario.project_min_days, 1, 30)
+        project_high = assumption(
+            blueprint, "project_max_days", scenario.project_max_days, project_low, 30
+        )
+        elapsed = duration or random.randint(project_low, project_high)
+        late = (
+            scenario.late_payment_days if random.randrange(BPS) < scenario.late_payment_bps else 0
+        )
+        won.append(
+            Booking(
+                day + elapsed,
+                offer.hours_per_unit,
+                amount,
+                inflated(offer.unit_cost_pkr, scenario.cost_inflation_bps),
+                terms,
+                remaining_hours=offer.hours_per_unit,
+                advance_paid_pkr=paid,
+                defaulted=random.randrange(BPS) < default,
+                late_days=late,
+            )
+        )
+        ledger.record("Client proposal won and project scheduled")
+    weekly = assumption(
+        blueprint, "leads_per_week", assumption(blueprint, "weekly_leads", scenario.weekly_leads)
+    )
+    paid_cost = assumption(blueprint, "cost_per_paid_lead_pkr", scenario.cost_per_paid_lead_pkr, 1)
+    expected_bps = (weekly * BPS // 7 + spending * BPS // paid_cost) * demand_bps // BPS
+    lead_count, fraction = divmod(expected_bps, BPS)
+    lead_count += int(random.randrange(BPS) < fraction)
+    proposal_bps = assumption(blueprint, "proposal_bps", scenario.proposal_bps, 0, BPS)
+    cycle_low = assumption(blueprint, "sales_cycle_min_days", scenario.sales_cycle_min_days, 1, 30)
+    cycle_high = assumption(
+        blueprint, "sales_cycle_max_days", scenario.sales_cycle_max_days, cycle_low, 30
+    )
+    for _ in range(lead_count):
+        ledger.record("Sales lead received")
+        if random.randrange(BPS) < proposal_bps:
+            offer = random.choice(blueprint.services)
+            proposals.append(
+                Proposal(
+                    day + random.randint(cycle_low, cycle_high),
+                    offer.id,
+                )
+            )
+            ledger.record("Client proposal sent")
+    return proposals, won
+
+
+def deliver_project(
+    ledger: DayLedger,
+    blueprint: ServiceBlueprint,
+    scenario: ServiceScenario,
+    booking: Booking,
+    receivables: list[Settlement],
+) -> None:
+    balance = booking.revenue_pkr - booking.advance_paid_pkr
+    delay = 30 if booking.terms == "net_30" else scenario.balance_delay_days
+    delay = assumption(blueprint, "balance_delay_days", delay, 0, 90)
+    if balance:
+        receivables.append(
+            Settlement(
+                ledger.day + delay + booking.late_days + scenario.extra_payment_delay_days,
+                balance,
+            )
+        )
+    fee_bps = assumption(blueprint, "platform_fee_bps", blueprint.platform_fee_bps, 0, 2000)
+    fee = booking.revenue_pkr * fee_bps // BPS
+    ledger.record("Client project delivered", revenue=booking.revenue_pkr, cogs=booking.cost_pkr)
+    if fee or booking.cost_pkr:
+        ledger.record("Project costs and platform fee", cash=-fee - booking.cost_pkr, opex=fee)
+    if booking.defaulted and balance:
+        receivables.pop()
+        ledger.record("Client invoice written off", opex=balance)

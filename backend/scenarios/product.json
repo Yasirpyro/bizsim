@@ -18,8 +18,9 @@
       "tee": 120
     },
     "operating_costs_pkr": {
-      "studio": 1200,
-      "packing": 300
+      "studio": 900,
+      "internet_power": 200,
+      "tools_software": 100
     },
     "marketing_cost_pkr": 650,
     "delivery_cost_pkr": 175,
@@ -57,6 +58,117 @@
     ],
     "constraints": [
       "Pay upfront or use the listed supplier credit terms."
+    ],
+    "owner_draw_pkr": 40000,
+    "assumption_items": [
+      {
+        "key": "owner_draw_pkr",
+        "value": 40000,
+        "low": 0,
+        "high": 200000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "price_pkr",
+        "value": 1890,
+        "low": 0,
+        "high": 1000000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "studio",
+        "value": 900,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "internet_power",
+        "value": 200,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "tools_software",
+        "value": 100,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "marketing_cost_pkr",
+        "value": 650,
+        "low": 0,
+        "high": 50000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "organic_visits",
+        "value": 150,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "conversion_bps",
+        "value": 540,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "cost_per_paid_visit_pkr",
+        "value": 12,
+        "low": 1,
+        "high": 1000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "packaging_cost_pkr",
+        "value": 45,
+        "low": 0,
+        "high": 1000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "cod_return_bps",
+        "value": 1550,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      },
+      {
+        "key": "prepaid_return_bps",
+        "value": 450,
+        "low": 0,
+        "high": 10000,
+        "source": "assumption",
+        "rationale": "TUNE. Starting estimate for this scenario.",
+        "confirmed": true
+      }
     ]
   },
   "capital_min_pkr": 50000,
@@ -68,7 +180,7 @@
   "cod_share_bps": 7200,
   "prepaid_return_bps": 450,
   "cod_return_bps": 1550,
-  "courier_delay_days": 3,
+  "courier_delay_days": 5,
   "supplier_id": "default",
   "supplier_credit_days": 7,
   "rider_id": "default",
@@ -105,9 +217,28 @@
     }
   ],
   "sources": {
-    "capital": "PRD v3 proposed product bounds. Simulated assumption.",
-    "demand": "Demo calibration. Simulated assumption.",
-    "payment": "Demo calibration. Simulated assumption.",
-    "events": "Scripted demo events. Simulated assumption."
-  }
+    "capital": "TUNE. Simulated assumption. Calibration pending.",
+    "demand": "TUNE. Simulated assumption. Calibration pending.",
+    "payment": "TUNE. Simulated assumption. Calibration pending.",
+    "events": "TUNE. Simulated assumption. Calibration pending.",
+    "capital_min_pkr": "TUNE. Source: assumption. Starting calibration value.",
+    "capital_max_pkr": "TUNE. Source: assumption. Starting calibration value.",
+    "organic_visits": "TUNE. Source: assumption. Editable in the blueprint.",
+    "cost_per_paid_visit_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "conversion_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "demand_noise_bps": "TUNE. Source: assumption. Starting calibration value.",
+    "cod_share_bps": "TUNE. Source: assumption. Starting calibration value.",
+    "prepaid_return_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "cod_return_bps": "TUNE. Source: assumption. Editable in the blueprint.",
+    "courier_delay_days": "TUNE. Source: assumption. Starting calibration value.",
+    "supplier_credit_days": "TUNE. Source: assumption. Starting calibration value.",
+    "packaging_cost_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "owner_draw_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "price_pkr": "TUNE. Source: assumption. Editable in the blueprint.",
+    "studio": "TUNE. Source: assumption. Editable in the blueprint.",
+    "internet_power": "TUNE. Source: assumption. Editable in the blueprint.",
+    "tools_software": "TUNE. Source: assumption. Editable in the blueprint.",
+    "marketing_cost_pkr": "TUNE. Source: assumption. Editable in the blueprint."
+  },
+  "packaging_cost_pkr": 45
 }
