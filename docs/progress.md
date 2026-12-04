@@ -88,3 +88,13 @@ METRICS: The run exported 79 ordered events with 30 engine_applied and 30 day_ad
 BLOCKERS: None.
 NEXT: Use the new decision and report events in their respective waves.
 ```
+
+```text
+TASK: T6
+DONE: Measure three Gemini configurations and select the fastest. Add nonblocking forecasts, late SSE results, two-model retry, connection reuse, and invocation metrics.
+FILES: backend/agents/, backend/app/main.py, backend/tests/test_agent_latency.py, scripts/, .env.example, docs/decisions.md, docs/release.md
+TESTS: 5 agent tests passed. The three-run live reliability check failed.
+METRICS: Full-run p95 values 4.44 s, 6.02 s, and 6.00 s. Timeouts 9/51. World live 17/21. Coach live 16/21. Maximum engine-only local HTTP time 154 ms.
+BLOCKERS: Cloud Run rejected the minimum-instance and CPU update because billing is disabled. The live Gemini results miss the latency, timeout, and live-rate targets.
+NEXT: Restore billing, apply the Cloud Run settings, and rerun the three-run acceptance check before Wave 2.
+```

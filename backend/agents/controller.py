@@ -1,14 +1,16 @@
 import asyncio
+import hashlib
+import json
+from collections import OrderedDict
 from collections.abc import Callable
 from os import getenv
 from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
-from google import genai
-from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
+from backend.agents.transport import client_for_call, generate, generation_config
 from backend.schemas.models import Agent, CitedClaim, LedgerCitation, LedgerLine, RunState
 from backend.schemas.stream import (
     AgentCallStarted,
@@ -22,7 +24,9 @@ from backend.schemas.stream import (
 PROMPTS = Path(__file__).with_name("prompts")
 DEMAND = {"steady": 10_000, "increased": 11_500, "decreased": 8_500}
 CHECKPOINTS = {1, 5, 10, 15, 20, 25, 30}
-CALL_TIMEOUT_SECONDS = 12
+CALL_TIMEOUT_SECONDS = 6
+CACHE_LIMIT = 256
+_result_cache: OrderedDict[str, str] = OrderedDict()
 
 
 class EventPublisher(Protocol):
@@ -51,127 +55,156 @@ class AgentCall:
     async def ask[T: BaseModel](
         self, schema: type[T], tool: str, data: dict[str, object], validate: Callable[[T], None]
     ) -> T | None:
-        model = getenv("GEMINI_MODEL_ID")
+        fast = getenv("GEMINI_MODEL_FAST") or getenv("GEMINI_MODEL_ID")
+        fallback = getenv("GEMINI_MODEL_FALLBACK")
         key = getenv("GEMINI_API_KEY")
-        if not model or not key:
+        if not fast or not key:
             self.fallback("Gemini is not configured.")
             return None
-
+        models = [fast]
+        if fallback and fallback != fast:
+            models.append(fallback)
         prompt = (PROMPTS / f"{self.agent}.md").read_text(encoding="utf-8")
-        declaration = types.FunctionDeclaration(
-            name=tool, description="Read the validated run data."
-        )
-        attempts: tuple[Literal[1, 2], ...] = (1, 2)
-        for attempt in attempts:
-            self.attempt = attempt
-            clock = asyncio.get_running_loop().time
-            started = clock()
-            common = {
-                "run_id": self.state.id,
-                "day": self.day,
-                "agent": self.agent,
-                "call_id": self.call_id,
-                "attempt": attempt,
-            }
+        state_json = json.dumps(data, sort_keys=True, separators=(",", ":"))
+        cache_key = hashlib.sha256(
+            (fast + prompt + schema.__name__ + state_json).encode()
+        ).hexdigest()
+        cached = _result_cache.get(cache_key)
+        if cached is not None:
+            proposal = schema.model_validate_json(cached)
+            validate(proposal)
+            _result_cache.move_to_end(cache_key)
+            self.tool_event(tool, data, cached=True)
             self.runs.emit(
                 self.state.id,
-                lambda index: AgentCallStarted.model_validate(
-                    common | {"id": index, "type": "agent_call_started"}
+                lambda sequence: ValidationResult(
+                    id=sequence,
+                    run_id=self.state.id,
+                    day=self.day,
+                    agent=self.agent,
+                    call_id=self.call_id,
+                    attempt=1,
+                    type="validation_result",
+                    passed=True,
+                    detail="Reused a validated result for the identical state.",
+                    latency_ms=0,
+                    model=fast,
                 ),
             )
-            try:
-                async with (
-                    asyncio.timeout(CALL_TIMEOUT_SECONDS),
-                    genai.Client(api_key=key).aio as client,
-                ):
-                    initial = "Read the provided simulation tool."
+            return proposal
+        self.tool_event(tool, data)
+        async with client_for_call(key) as owner:
+            for index, model in enumerate(models):
+                attempt: Literal[1, 2] = 1 if index == 0 else 2
+                self.attempt = attempt
+                started = asyncio.get_running_loop().time()
+                common = {
+                    "run_id": self.state.id,
+                    "day": self.day,
+                    "agent": self.agent,
+                    "call_id": self.call_id,
+                    "attempt": attempt,
+                }
+                self.runs.emit(
+                    self.state.id,
+                    lambda sequence: AgentCallStarted.model_validate(
+                        common | {"id": sequence, "type": "agent_call_started"}
+                    ),
+                )
+                measured: dict[str, object] = {"model": model}
+                try:
+                    instruction = state_json
                     if attempt == 2:
-                        initial += " Verify the answer against the returned data and output schema."
-                    content = [
-                        types.Content(role="user", parts=[types.Part.from_text(text=initial)])
-                    ]
-                    call = await client.models.generate_content(
-                        model=model,
-                        contents=content,
-                        config=types.GenerateContentConfig(
-                            system_instruction=prompt,
-                            tools=[types.Tool(function_declarations=[declaration])],
-                            tool_config=types.ToolConfig(
-                                function_calling_config=types.FunctionCallingConfig(
-                                    mode=types.FunctionCallingConfigMode.ANY,
-                                    allowed_function_names=[tool],
-                                )
-                            ),
-                        ),
+                        instruction += "\nUse only supplied facts and the required output schema."
+                    result = await generate(
+                        owner,
+                        model,
+                        instruction,
+                        generation_config(model, schema.model_json_schema(), prompt),
+                        timeout_seconds=CALL_TIMEOUT_SECONDS,
                     )
-                    calls = call.function_calls or []
-                    if len(calls) != 1 or calls[0].name != tool or not call.candidates:
-                        raise ValueError("Required tool call is missing.")
-                    turn = call.candidates[0].content
-                    if turn is None:
-                        raise ValueError("Required tool turn is missing.")
+                    measured.update(
+                        {
+                            "http_status": result.http_status,
+                            "ttft_ms": result.ttft_ms,
+                            "prompt_tokens": result.prompt_tokens,
+                            "output_tokens": result.output_tokens,
+                            "thinking_tokens": result.thinking_tokens,
+                        }
+                    )
+                    proposal = schema.model_validate_json(result.text)
+                    validate(proposal)
+                except Exception as error:
+                    latency = round((asyncio.get_running_loop().time() - started) * 1000)
+                    status = getattr(error, "code", None)
+                    if isinstance(error, TimeoutError):
+                        failure = "timeout"
+                        detail = "Gemini did not respond before the deadline."
+                    elif status == 429:
+                        failure = "429"
+                        detail = "Gemini rate limit reached."
+                    elif isinstance(error, (ValidationError, ValueError)):
+                        failure = "schema"
+                        detail = "The Gemini result did not pass validation."
+                    else:
+                        failure = "other"
+                        detail = "The Gemini request failed."
+                    if isinstance(status, int) and 100 <= status <= 599:
+                        measured["http_status"] = status
                     self.runs.emit(
                         self.state.id,
-                        lambda index: ToolCalled.model_validate(
+                        lambda sequence: ValidationResult.model_validate(
                             common
+                            | measured
                             | {
-                                "id": index,
-                                "type": "tool_called",
-                                "tool": tool,
-                                "input_summary": "Read the current simulation data.",
+                                "id": sequence,
+                                "type": "validation_result",
+                                "passed": False,
+                                "detail": detail,
+                                "failure_reason": failure,
+                                "latency_ms": latency,
                             }
                         ),
                     )
-                    readout = types.Part.from_function_response(name=tool, response=data)
-                    result = await client.models.generate_content(
-                        model=model,
-                        contents=[*content, turn, types.Content(role="user", parts=[readout])],
-                        config=types.GenerateContentConfig(
-                            system_instruction=prompt,
-                            response_mime_type="application/json",
-                            response_json_schema=schema.model_json_schema(),
+                else:
+                    self.latency_ms = result.latency_ms
+                    self.runs.emit(
+                        self.state.id,
+                        lambda sequence: ValidationResult.model_validate(
+                            common
+                            | measured
+                            | {
+                                "id": sequence,
+                                "type": "validation_result",
+                                "passed": True,
+                                "latency_ms": result.latency_ms,
+                            }
                         ),
                     )
-                    proposal = schema.model_validate_json(result.text or "")
-                    validate(proposal)
-            except Exception as error:
-                latency = int((clock() - started) * 1000)
-                detail = (
-                    "Gemini did not respond before the deadline."
-                    if isinstance(error, TimeoutError)
-                    else "The Gemini request or result did not pass."
-                )
-                self.runs.emit(
-                    self.state.id,
-                    lambda index: ValidationResult.model_validate(
-                        common
-                        | {
-                            "id": index,
-                            "type": "validation_result",
-                            "passed": False,
-                            "detail": detail,
-                            "latency_ms": latency,
-                        }
-                    ),
-                )
-            else:
-                latency = int((clock() - started) * 1000)
-                self.latency_ms = latency
-                self.runs.emit(
-                    self.state.id,
-                    lambda index: ValidationResult.model_validate(
-                        common
-                        | {
-                            "id": index,
-                            "type": "validation_result",
-                            "passed": True,
-                            "latency_ms": latency,
-                        }
-                    ),
-                )
-                return proposal
-        self.fallback("Gemini was unavailable or returned an invalid result.", attempt=2)
+                    _result_cache[cache_key] = proposal.model_dump_json()
+                    while len(_result_cache) > CACHE_LIMIT:
+                        _result_cache.popitem(last=False)
+                    return proposal
+        self.fallback("Gemini was unavailable or returned an invalid result.", attempt=self.attempt)
         return None
+
+    def tool_event(self, tool: str, data: dict[str, object], *, cached: bool = False) -> None:
+        summary = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+        self.runs.emit(
+            self.state.id,
+            lambda index: ToolCalled(
+                id=index,
+                run_id=self.state.id,
+                day=self.day,
+                agent=self.agent,
+                call_id=self.call_id,
+                attempt=self.attempt,
+                type="tool_called",
+                tool=tool,
+                input_summary=f"{tool}(day={data.get('day', self.day)})",
+                result_summary=("Cached validated proposal. " if cached else "") + summary[:1600],
+            ),
+        )
 
     def fallback(self, reason: str, *, attempt: Literal[1, 2] = 1) -> None:
         self.runs.emit(

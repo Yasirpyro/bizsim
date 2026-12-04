@@ -23,6 +23,8 @@ Run the emulator and API in separate terminals. The pinned emulator command was 
 
 Cloud Run uses a service identity. The repository carries neither a service account JSON file nor a Gemini key. The proxy credential restricts direct backend access. The demo frontend still accepts anonymous visitors.
 
+For the Wave 1 agent path, set `GEMINI_MODEL_FAST` and `GEMINI_MODEL_FALLBACK` to distinct models. Set `GEMINI_THINKING_BUDGET=0` and `GEMINI_MAX_OUTPUT_TOKENS=400`. Use `--min-instances=1 --cpu-boost --cpu-throttling`. Keep the service close to Firestore. An open event stream keeps request CPU available for background agent work. [Cloud Run CPU settings](https://docs.cloud.google.com/run/docs/configuring/services/cpu) · [Minimum instances](https://docs.cloud.google.com/run/docs/configuring/min-instances)
+
 ## Submission
 
 - Verify Google Cloud credit redemption and add the proof to [credits-proof.md](credits-proof.md).

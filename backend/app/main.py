@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from hmac import compare_digest
 from os import getenv
 from typing import Annotated, Any
@@ -10,7 +11,9 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic.json_schema import models_json_schema
 from starlette.middleware.base import RequestResponseEndpoint
 
-from backend.agents.controller import CHECKPOINTS, coach, world
+from backend.agents.background import background_agents
+from backend.agents.controller import world
+from backend.agents.transport import client_pool
 from backend.app import assessment
 from backend.app.choices import choices
 from backend.app.firestore_runs import FirestoreRuns
@@ -70,7 +73,18 @@ class BizSimAPI(FastAPI):
         return schema
 
 
-app = BizSimAPI(title="BizSim", version="0.1.0", responses={501: {"model": ApiError}})
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async with client_pool():
+        try:
+            yield
+        finally:
+            await background_agents.stop()
+
+
+app = BizSimAPI(
+    title="BizSim", version="0.1.0", responses={501: {"model": ApiError}}, lifespan=lifespan
+)
 
 
 def build_store() -> SimulationRuns:
@@ -153,8 +167,11 @@ def update_blueprint(id: UUID, body: Blueprint) -> BlueprintSaved:
 
 
 @app.post("/runs", status_code=201)
-def create_run(body: RunRequest) -> RunState:
-    return product_runs.create(body)
+async def create_run(body: RunRequest) -> RunState:
+    state = await asyncio.to_thread(product_runs.create, body)
+    snapshot = await asyncio.to_thread(product_runs.capture, state.id)
+    background_agents.start(product_runs, snapshot)
+    return state
 
 
 @app.get("/runs/{id}/session")
@@ -174,13 +191,12 @@ def record_decision(id: UUID, body: DecisionRequest) -> DecisionSaved:
 
 @app.post("/runs/{id}/advance", responses={409: {"model": ApiError}})
 async def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
-    with product_runs.reserve(id, body.expected_day) as (state, ledger):
-        checkpoint = state.day + 1 in CHECKPOINTS
-        demand = await world(product_runs, state, ledger) if checkpoint else None
+    with product_runs.reserve(id, body.expected_day):
+        demand = background_agents.demand(id, body.expected_day + 1)
         result = await asyncio.to_thread(product_runs.advance, id, body.expected_day, demand)
-        if checkpoint or result.decisions:
-            await coach(product_runs, result.run, result.ledger)
-        return result
+    snapshot = await asyncio.to_thread(product_runs.capture, id)
+    background_agents.after_advance(product_runs, snapshot, decision=bool(result.decisions))
+    return result
 
 
 @app.post("/runs/{id}/replay", status_code=201)
