@@ -487,7 +487,8 @@ export default function Workspace() {
               {showDecision && blueprint && current && <DecisionEditor key={current.day} blueprint={blueprint} run={current} busy={busy} save={saveDecision} />}
             </section>
             {current && blueprint && <RunReview key={current.id} run={current} blueprint={blueprint}
-              decisions={completedDecisions} cardRecords={completedCards} cards={cards} />}
+              decisions={completedDecisions} cardRecords={completedCards} cards={cards}
+              reportProgress={activity.findLast((event) => event.type === "report_progress")} />}
           </div>
         </div>
       </main>

@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from hmac import compare_digest
 from os import getenv
+from re import compile as compile_pattern
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -22,6 +23,8 @@ from backend.app.ideas import analyze
 from backend.app.log_export import make_log_router
 from backend.app.product_runs import SimulationRuns, StaleDay, UnknownResource
 from backend.app.replay import compare, replay
+from backend.app.report_assets import load_report, make_report_asset_router
+from backend.app.report_jobs import ReportJobs
 from backend.engine.product import RuleViolation
 from backend.schemas.models import (
     AdvanceRequest,
@@ -41,6 +44,7 @@ from backend.schemas.models import (
     ReplayResult,
     Report,
     ReportJob,
+    ReportReplayRequest,
     ReportV2,
     RunChoices,
     RunRequest,
@@ -51,6 +55,7 @@ from backend.schemas.models import (
 from backend.schemas.stream import StreamEvent
 
 STREAM_PATH = "/runs/{id}/stream"
+PUBLIC_REPORT_PATH = compile_pattern(r"/shared/reports/[A-Za-z0-9_-]{32}(?:/pdf)?")
 
 
 class BizSimAPI(FastAPI):
@@ -83,6 +88,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         finally:
             await world_decks.stop()
             await background_agents.stop()
+            await report_jobs.stop()
 
 
 app = BizSimAPI(
@@ -100,7 +106,9 @@ def build_store() -> SimulationRuns:
 
 
 product_runs = build_store()
+report_jobs = ReportJobs()
 app.include_router(make_log_router(product_runs))
+app.include_router(make_report_asset_router(product_runs))
 
 
 @app.get("/healthz", include_in_schema=False)
@@ -120,7 +128,8 @@ def readiness() -> Response:
 @app.middleware("http")
 async def protect_backend(request: Request, call_next: RequestResponseEndpoint) -> Response:
     token = getenv("BIZSIM_PROXY_TOKEN")
-    if token and request.url.path not in {"/healthz", "/readyz"}:
+    public_report = request.method == "GET" and PUBLIC_REPORT_PATH.fullmatch(request.url.path)
+    if token and request.url.path not in {"/healthz", "/readyz"} and not public_report:
         provided = request.headers.get("x-bizsim-proxy-key", "")
         if not compare_digest(provided.encode(), token.encode()):
             return JSONResponse(
@@ -218,6 +227,7 @@ async def advance_run(id: UUID, body: AdvanceRequest) -> AdvanceResult:
             snapshot,
             decision=bool(result.decisions or result.decision_records),
         )
+        report_jobs.warm(snapshot)
     return result
 
 
@@ -234,6 +244,38 @@ def compare_runs(id: UUID, branch_id: UUID) -> CompareResult:
 @app.get("/runs/{id}/report")
 def get_report(id: UUID) -> Report:
     return assessment.report(product_runs.capture(id))
+
+
+@app.post("/runs/{id}/report", responses={202: {"model": ReportJob}})
+async def generate_report(id: UUID, response: Response) -> ReportV2 | ReportJob:
+    source = await asyncio.to_thread(product_runs.capture, id)
+    result = await report_jobs.request(product_runs, source)
+    if isinstance(result, ReportJob):
+        response.status_code = 202
+    return result
+
+
+@app.post("/runs/{id}/report/replay", status_code=201)
+def replay_report(id: UUID, body: ReportReplayRequest) -> ReplayResult:
+    from backend.app.report_analysis import replay_report_change
+
+    source = product_runs.capture(id)
+    if source.current.day != 30:
+        raise RuleViolation("Finish all 30 days before replaying a report improvement.")
+    branch = replay_report_change(source, body.change_key)
+    product_runs.register_branch(branch)
+    state = branch.state()
+    cached = load_report(product_runs, source.id)
+    if cached:
+        for improvement in cached.top_improvements:
+            if improvement.params.get("change_key") == body.change_key:
+                score = improvement.params["score"]
+                if type(score) is int:
+                    state = state.model_copy(update={"viability_score": score})
+                break
+    return ReplayResult(
+        original_run_id=id, branch=state, branch_day=branch.divergence_day or 1
+    )
 
 
 @app.post("/runs/{id}/stress-test")

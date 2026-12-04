@@ -3,6 +3,9 @@
   "fieldOverrides": [
     { "collectionGroup": "bizsim_run_parts", "fieldPath": "payload", "indexes": [] },
     { "collectionGroup": "bizsim_events", "fieldPath": "event", "indexes": [] },
-    { "collectionGroup": "bizsim_blueprints", "fieldPath": "blueprint", "indexes": [] }
+    { "collectionGroup": "bizsim_blueprints", "fieldPath": "blueprint", "indexes": [] },
+    { "collectionGroup": "bizsim_reports", "fieldPath": "report", "indexes": [] },
+    { "collectionGroup": "bizsim_report_shares", "fieldPath": "html", "indexes": [] },
+    { "collectionGroup": "bizsim_report_shares", "fieldPath": "pdf", "indexes": [] }
   ]
 }

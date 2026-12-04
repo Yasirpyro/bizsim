@@ -1,17 +1,25 @@
 "use client";
 
-import { ArrowRight, GitBranch, Printer } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { AssumptionsUsed } from "./assumption-fields";
+import { ArrowRight, Download, GitBranch, Link2, Printer } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { Blueprint } from "./blueprint-editor";
 import { DecisionFields, type Action, decisionLabels } from "./decision-editor";
 import { type Api, get, pkr, post } from "./simulation-api";
 import { useLanguage } from "./language";
 import { cardCharacters, previewCash } from "./market-decision";
+import { ReportContent } from "./report-v2";
 import "./run-review.css";
 
 type Position = Api["RunState"]["position"];
 type SummaryRow = [label: string, value: number, monetary: boolean];
+const reportStages: Record<Api["ReportProgress"]["stage"], string> = {
+  queued: "Report queued",
+  stress: "Running 200 stress trials",
+  alternatives: "Comparing improvements",
+  pdf: "Preparing the PDF",
+  complete: "Report ready",
+  failed: "Report failed",
+};
 
 function summary(position: Position): SummaryRow[] {
   const resource: SummaryRow = position.model === "product"
@@ -33,9 +41,10 @@ function signed(value: number, monetary = true) {
   return `${value < 0 ? "−" : value > 0 ? "+" : ""}${monetary ? pkr(Math.abs(value)) : Math.abs(value)}`;
 }
 
-export default function RunReview({ run, decisions, blueprint, cardRecords, cards }: {
+export default function RunReview({ run, decisions, blueprint, cardRecords, cards, reportProgress }: {
   run: Api["RunState"]; decisions: Api["DecisionSaved"][]; blueprint: Blueprint;
   cardRecords: Api["DecisionRecord"][]; cards: ReadonlyMap<string, Api["DecisionCard"]>;
+  reportProgress?: Api["ReportProgress"];
 }) {
   const { tr } = useLanguage();
   const [decisionId, selectDecision] = useState("");
@@ -43,8 +52,12 @@ export default function RunReview({ run, decisions, blueprint, cardRecords, card
   const [edit, setEdit] = useState<{ id: string; action: Action }>();
   const [cardAlternative, setCardAlternative] = useState<{ cardId: string; optionId: string }>();
   const [comparison, setComparison] = useState<Api["CompareResult"]>();
-  const [report, setReport] = useState<Api["Report"]>();
-  const [working, setWorking] = useState<"replay" | "report">();
+  const [report, setReport] = useState<Api["ReportV2"]>();
+  const [reportJob, setReportJob] = useState<Api["ReportJob"]>();
+  const [reportError, setReportError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
+  const [reportComparison, setReportComparison] = useState<Api["CompareResult"]>();
+  const [working, setWorking] = useState<"replay" | "report" | "improvement">();
   const [error, setError] = useState("");
   const replayChoices = [
     ...decisions.map((decision) => ({ kind: "action" as const, ...decision })),
@@ -56,6 +69,41 @@ export default function RunReview({ run, decisions, blueprint, cardRecords, card
   const selectedCard = selection?.kind === "card" ? cards.get(selection.id) : undefined;
   const alternativeOption = cardAlternative?.cardId === selectedCard?.id
     ? selectedCard?.options.find((option) => option.id === cardAlternative?.optionId) : undefined;
+  const progress = reportProgress?.job_id === reportJob?.job_id ? reportProgress : undefined;
+  const reportPending = Boolean(reportJob && reportJob.status !== "failed" && !report && !reportError);
+  const shareUrl = report?.hosted_url;
+
+  useEffect(() => {
+    if (!reportPending) return;
+    const controller = new AbortController();
+    const deadline = Date.now() + 120_000;
+    let timer: number;
+    async function checkReport() {
+      try {
+        const result = await post<Api["ReportV2"] | Api["ReportJob"]>(
+          `/runs/${run.id}/report`, {}, controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        if ("verdict" in result) {
+          setReport(result);
+          setReportJob(undefined);
+        } else if (result.status === "failed" || Date.now() >= deadline) {
+          setReportError("Could not prepare the report. Try again.");
+        } else {
+          timer = window.setTimeout(checkReport, 2000);
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+        if (Date.now() >= deadline) setReportError("Could not prepare the report. Try again.");
+        else timer = window.setTimeout(checkReport, 2500);
+      }
+    }
+    timer = window.setTimeout(checkReport, progress?.stage === "complete" ? 0 : 1700);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [run.id, reportPending, progress?.stage]);
 
   async function replay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,14 +126,48 @@ export default function RunReview({ run, decisions, blueprint, cardRecords, card
   }
 
   async function openReport() {
+    if (working || reportPending) return;
     setWorking("report");
-    setError("");
+    setReportError("");
+    setReportJob(undefined);
     try {
-      setReport(await get<Api["Report"]>(`/runs/${run.id}/report`));
+      const result = await post<Api["ReportV2"] | Api["ReportJob"]>(`/runs/${run.id}/report`, {});
+      if ("verdict" in result) setReport(result);
+      else if (result.status === "failed") setReportError("Could not prepare the report. Try again.");
+      else setReportJob(result);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not prepare the report.");
+      setReportError(reason instanceof Error ? reason.message : "Could not prepare the report. Try again.");
     } finally {
       setWorking(undefined);
+    }
+  }
+
+  async function replayImprovement(changeKey: string) {
+    if (working) return;
+    setWorking("improvement");
+    setReportError("");
+    setReportComparison(undefined);
+    try {
+      const branch = await post<Api["ReplayResult"]>(`/runs/${run.id}/report/replay`, { change_key: changeKey });
+      const comparison = await get<Api["CompareResult"]>(`/runs/${run.id}/compare?branch_id=${branch.branch.id}`);
+      setReportComparison({
+        ...comparison,
+        original: { ...comparison.original, viability_score: report?.score },
+        alternative: { ...comparison.alternative, viability_score: branch.branch.viability_score },
+      });
+    } catch (reason) {
+      setReportError(reason instanceof Error ? reason.message : "Could not replay the improvement.");
+    } finally {
+      setWorking(undefined);
+    }
+  }
+
+  async function copyReport(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareMessage("Report link copied.");
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -150,11 +232,27 @@ export default function RunReview({ run, decisions, blueprint, cardRecords, card
     {run.day === 30 && <section className="panel review-panel" id="run-report" aria-labelledby="report-heading">
       <div className="panel-heading">
         <div><h2 id="report-heading">{tr("Viability report")}</h2><p>{tr(blueprint.name)} · {tr("Day {day}", { day: 30 })}</p></div>
-        {!report ? <button type="button" className="primary" onClick={openReport} disabled={Boolean(working)}>
-          {tr(working === "report" ? "Running 200 trials…" : "Run stress test")}<ArrowRight size={15} />
-        </button> : <button className="quiet-button" type="button" onClick={() => window.print()}><Printer size={15} /> {tr("Save PDF")}</button>}
+        {!report ? <button type="button" className="primary" onClick={openReport} disabled={Boolean(working) || reportPending}>
+          {tr(working === "report" || reportPending ? "Preparing report…" : "Run stress test")}<ArrowRight size={15} aria-hidden="true" />
+        </button> : <div className="report-actions">
+          {shareUrl && <button className="quiet-button" type="button" onClick={() => void copyReport(shareUrl)}>
+            <Link2 size={15} aria-hidden="true" /> {tr("Copy report link")}
+          </button>}
+          {report.pdf_url ? <a className="quiet-button" href={report.pdf_url} target="_blank" rel="noreferrer">
+            <Download size={15} aria-hidden="true" /> {tr("Download PDF")}
+          </a> : <button className="quiet-button" type="button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" /> {tr("Save PDF")}</button>}
+        </div>}
       </div>
-      {report ? <ReportContent report={report} /> : <p className="review-empty">{tr("Run 200 seeded scenarios to see how often this strategy turns a profit.")}</p>}
+      {shareMessage && <p className="report-feedback" role="status">{tr(shareMessage)}</p>}
+      {reportPending && <div className="report-progress">
+        <span id="report-progress-label" role="status">{tr(progress ? reportStages[progress.stage] : "Preparing report…")}</span>
+        <progress aria-labelledby="report-progress-label" max={100} value={progress?.percent} />
+        {progress && <bdi>{progress.percent}%</bdi>}
+      </div>}
+      {report ? <ReportContent report={report} replay={replayImprovement} replayDisabled={Boolean(working)}
+        replayResult={reportComparison && <Comparison result={reportComparison} />} />
+        : !reportPending && <p className="review-empty">{tr("Run 200 seeded scenarios to see how often this strategy turns a profit.")}</p>}
+      {reportError && <p className="error-state" role="alert">{tr(reportError)}</p>}
     </section>}
     {error && <p className="error-state" role="alert">{error}</p>}
   </div>;
@@ -164,6 +262,12 @@ function Comparison({ result }: { result: Api["CompareResult"] }) {
   const { tr } = useLanguage();
   const original = summary(result.original.position);
   const alternative = summary(result.alternative.position);
+  const originalScore = result.original.viability_score;
+  const replayScore = result.alternative.viability_score;
+  if (typeof originalScore === "number" && typeof replayScore === "number") {
+    original.push(["Viability score", originalScore, false]);
+    alternative.push(["Viability score", replayScore, false]);
+  }
   return <div className="review-results" aria-live="polite">
     <div className="comparison-heading">
       <strong>{tr("Day {day} comparison", { day: result.original.day })}</strong>
@@ -201,48 +305,4 @@ function ProfitChart({ original, alternative }: { original: number; alternative:
         <bdi>{signed(value)}</bdi>
       </div>)}
   </figure>;
-}
-
-function ReportContent({ report }: { report: Api["Report"] }) {
-  const { tr } = useLanguage();
-  const stress = report.stress;
-  const position = report.run.position;
-  return <div className="review-results">
-    <div className="report-overview">
-      <div><span>{tr("Viability score")}</span><strong><bdi>{report.run.viability_score}<small> / 100</small></bdi></strong></div>
-      <ClaimList claims={report.assessment} />
-    </div>
-    <details className="review-details print-include"><summary>{tr("How the score is calculated")}</summary><p>{tr(report.score_formula)}</p></details>
-    <div className="report-sections">
-      <section><h3>{tr("Financial results")}</h3>
-        <dl className="review-values">
-          <div><dt>{tr("Starting capital")}</dt><dd>{pkr(report.initial_capital_pkr)}</dd></div>
-          {summary(position).map(([label, value, monetary]) => <div key={label}><dt>{tr(label)}</dt><dd>{monetary ? pkr(value) : value}</dd></div>)}
-          <div><dt>{tr("Net margin")}</dt><dd>{report.margin_bps === null ? tr("No revenue") : `${report.margin_bps / 100}%`}</dd></div>
-        </dl>
-      </section>
-      <section><h3>{tr("Stress test · {count} runs", { count: stress.runs })}</h3><p className="review-empty">{tr(stress.label)}</p>
-        <dl className="review-values">
-          <div><dt>{tr("Chance of profit")}</dt><dd>{stress.profit_chance_bps / 100}%</dd></div>
-          <div><dt>{tr("Median ending cash")}</dt><dd>{pkr(stress.median_cash_pkr)}</dd></div>
-          <div><dt>{tr("Worst ending cash")}</dt><dd>{pkr(stress.worst_cash_pkr)}</dd></div>
-          <div><dt>{tr("Median runway")}</dt><dd>{tr("{count} days", { count: stress.median_runway_days })}</dd></div>
-          <div><dt>{tr("Median break-even day")}</dt><dd>{stress.median_break_even_day ?? tr("Not reached")}</dd></div>
-        </dl>
-      </section>
-      {([
-        ["Risks", report.risks], ["What to test next", report.alternatives], ["Lessons", report.lessons],
-        ["Highest-profit decision day", report.best_decisions], ["Lowest-profit decision day", report.worst_decisions],
-      ] as const).map(([title, claims]) => claims.length > 0 && <section key={title}><h3>{tr(title)}</h3><ClaimList claims={claims} /></section>)}
-    </div>
-    {Boolean(report.assumptions_used?.length) && <AssumptionsUsed items={report.assumptions_used ?? []} />}
-  </div>;
-}
-
-function ClaimList({ claims }: { claims: Api["CitedClaim"][] }) {
-  const { tr } = useLanguage();
-  return <ul className="report-claims">{claims.map((claim, index) => <li key={index}>
-    {tr(claim.text)}
-    <small>{claim.citations.map((cite) => cite.kind === "day" ? tr("Day {day}", { day: cite.day }) : `${tr("Ledger")} ${cite.entry_id.slice(0, 8)}`).join(" · ")}</small>
-  </li>)}</ul>;
 }

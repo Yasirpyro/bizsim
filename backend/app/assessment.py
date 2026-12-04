@@ -7,6 +7,12 @@ from threading import Lock
 
 from backend.app.product_runs import SimulationRun
 from backend.engine import product, service
+from backend.engine.decision_events import (
+    SelectedEvent,
+    advance_product,
+    advance_service,
+    selected_event,
+)
 from backend.engine.idea_assumptions import idea_profile
 from backend.engine.product import RuleViolation
 from backend.engine.risk import component, histogram, percentile, runway, sustained_payback
@@ -77,28 +83,54 @@ def _trial_day(
     scenario: ProductScenario | ServiceScenario,
     decisions: list[DecisionSaved],
     demand_bps: int,
+    event: SelectedEvent | None = None,
 ) -> tuple[product.Snapshot | service.ServiceSnapshot, list[LedgerLine]]:
     current = run.current
+    namespace = (run.original_id or run.id) if run.recorded_replay else run.id
     if isinstance(run.blueprint, ProductBlueprint) and isinstance(current, product.Snapshot):
         assert isinstance(scenario, ProductScenario)
+        if event is not None:
+            return advance_product(
+                current,
+                run.blueprint,
+                event,
+                identifier=namespace,
+                seed=run.seed,
+                actions=[item.action for item in decisions],
+                demand=demand_bps,
+                scenario=scenario,
+                record_ids=False,
+            )
         return product.advance(
             current,
             run.blueprint,
             scenario,
             seed=run.seed,
-            run_id=run.id,
+            run_id=namespace,
             actions=[item.action for item in decisions],
             demand_bps=demand_bps,
             record_ids=False,
         )
     assert isinstance(current, service.ServiceSnapshot) and isinstance(scenario, ServiceScenario)
     assert not isinstance(run.blueprint, ProductBlueprint)
+    if event is not None:
+        return advance_service(
+            current,
+            run.blueprint,
+            event,
+            identifier=namespace,
+            seed=run.seed,
+            actions=[item.action for item in decisions],
+            demand=demand_bps,
+            scenario=scenario,
+            record_ids=False,
+        )
     return service.advance(
         current,
         run.blueprint,
         scenario,
         seed=run.seed,
-        run_id=run.id,
+        run_id=namespace,
         actions=[item.action for item in decisions],
         demand_bps=demand_bps,
         record_ids=False,
@@ -110,6 +142,7 @@ def _trial(
     seed: int,
     random: Random,
     decisions: dict[int, list[DecisionSaved]],
+    recorded: dict[int, SelectedEvent] | None,
 ) -> SimulationRun:
     demand = round(random.lognormvariate(0, 0.31) * 10_000)
     default_bps = random.randint(0, 2500)
@@ -139,14 +172,20 @@ def _trial(
         day_demand = (
             demand * (random.randint(4500, 8000) if day in adverse_days else 10_000) // 10_000
         )
+        event = None
+        if recorded is not None:
+            day_demand = day_demand * source.demand_history[day - 1] // 10_000
+            event = recorded.get(day)
         try:
-            snapshot, lines = _trial_day(run, scenario, decisions[day], day_demand)
+            snapshot, lines = _trial_day(run, scenario, decisions[day], day_demand, event)
         except RuleViolation:
             accepted: list[DecisionSaved] = []
-            snapshot, lines = _trial_day(run, scenario, accepted, day_demand)
+            snapshot, lines = _trial_day(run, scenario, accepted, day_demand, event)
             for decision in decisions[day]:
                 try:
-                    snapshot, lines = _trial_day(run, scenario, [*accepted, decision], day_demand)
+                    snapshot, lines = _trial_day(
+                        run, scenario, [*accepted, decision], day_demand, event
+                    )
                 except RuleViolation:
                     continue
                 accepted.append(decision)
@@ -155,10 +194,23 @@ def _trial(
     return run
 
 
-def stress_trials(source: SimulationRun) -> StressTrials:
+def stress_trials(source: SimulationRun, *, record_market: bool = False) -> StressTrials:
     if source.current.day != 30:
         raise RuleViolation("Complete day 30 before running the stress test.")
     key = assumptions_hash(source)
+    recorded: dict[int, SelectedEvent] | None = None
+    if record_market:
+        options = {record.day: record.option_id for record in source.card_decisions}
+        recorded = {
+            event.day: selected_event(source.blueprint.model, event, options[event.day])
+            for event in source.applied_events
+        }
+        archive = [
+            source.demand_history,
+            [event.model_dump(mode="json") for event in source.applied_events],
+            options,
+        ]
+        key += sha256(json.dumps(archive, sort_keys=True).encode()).hexdigest()
     with _cache_lock:
         cached = _cache.get(key)
         if cached is not None:
@@ -178,7 +230,7 @@ def stress_trials(source: SimulationRun) -> StressTrials:
         for day in range(1, 31)
     }
     for seed in seeds:
-        run = _trial(source, seed, rng, by_day)
+        run = _trial(source, seed, rng, by_day, recorded)
         position = run.current.position
         cash.append(position.cash_pkr)
         profits.append(position.net_profit_pkr)

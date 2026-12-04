@@ -27,6 +27,8 @@ For the Wave 1 agent path, set `GEMINI_MODEL_FAST` and `GEMINI_MODEL_FALLBACK` t
 
 For Gemini on Vertex AI, enable the Vertex AI API and grant the Cloud Run service account `aiplatform.endpoints.predict` in the project billed for inference. Set `GEMINI_VERTEX_PROJECT` to that project ID and `GEMINI_VERTEX_LOCATION=global`. Cloud Run uses its service identity for these calls. For the Gemini Developer API, leave the Vertex project unset and supply `GEMINI_API_KEY` through Secret Manager on Cloud Run or through the ignored environment file for local development. [Model access control](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/access-control)
 
+Set `FIREBASE_REPORT_ORIGIN` to the stable HTTPS backend origin where the unlisted report routes are available. The server publishes report data, the standalone HTML, and the PDF together in Firestore. Test a copied report link and its PDF from a new browser profile.
+
 ## Submission
 
 - Verify Google Cloud credit redemption and add the proof to [credits-proof.md](credits-proof.md).

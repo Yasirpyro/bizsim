@@ -19,7 +19,7 @@
 .profit-chart-row + .profit-chart-row { margin-top: 6px; }
 .profit-chart-row bdi { text-align: end; font-variant-numeric: tabular-nums; }
 .profit-axis { position: relative; height: 13px; border-radius: 3px; background: var(--canvas); }
-.profit-axis::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid var(--control-line); }
+.profit-axis::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: var(--control-line); }
 .profit-axis i { position: absolute; inset-block: 2px; border-radius: 2px; }
 .profit-axis .original { background: var(--blue-ink); }
 .profit-axis .alternate { border: 1px dashed var(--lilac-ink); background: var(--lilac-bg); }
@@ -47,6 +47,43 @@
 .review-values dd { margin: 0; text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; }
 .report-claims li + li { margin-top: 8px; }
 .report-claims small { display: block; font-size: 11px; color: var(--muted); }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-actions .quiet-button { text-decoration: none; }
+.report-verdict { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); align-items: stretch; gap: clamp(16px, 5vw, 45px); }
+.report-verdict h3 { color: var(--ink); font-size: clamp(18px, 2vw, 23px); max-width: 22ch; }
+.report-verdict > div:first-child { align-content: center; }
+.report-components { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 15px; }
+.report-component { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; font-size: 12px; }
+.report-component label { overflow-wrap: anywhere; }
+.report-component bdi { color: var(--ink); font-variant-numeric: tabular-nums; }
+.report-component meter { grid-column: 1 / -1; width: 100%; height: 9px; }
+.report-component meter::-webkit-meter-bar { background: var(--surface); border: 1px solid var(--line); }
+.report-component meter::-webkit-meter-optimum-value { background: var(--primary); }
+.report-disclaimer, .report-feedback, .cash-histogram figcaption { color: var(--muted); font-size: 12px; }
+.report-disclaimer { margin: 9px 0 0; }
+.report-progress { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-start: 14px; color: var(--muted); }
+.report-progress progress { flex: 1 0 8rem; accent-color: var(--primary); }
+.report-section { margin-block-start: 24px; }
+.viability-report .report-sections { margin-block-start: 20px; }
+.review-values small { display: block; margin-block-start: 2px; font-size: 11px; }
+.cash-histogram { margin: 0; }
+.cash-bars { display: flex; align-items: end; gap: 5px; height: 94px; margin: 8px 0 0; padding: 0; border-bottom: 1px solid var(--control-line); list-style: none; }
+.cash-bars li { flex: 1; border-radius: 3px 3px 0 0; background: var(--primary); }
+.report-percentiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 0; font-size: 12px; }
+.report-percentiles div { min-width: 0; }
+.report-percentiles dt { color: var(--muted); }
+.report-percentiles dd { margin: 0; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.improvements-table :is(th,td) { white-space: normal; }
+.improvements-table button { margin-inline-start: auto; }
+.sensitivity-chart { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(50px, 1fr) minmax(0, .8fr) minmax(0, .8fr); align-items: center; gap: 8px 12px; font-size: 12px; }
+.sensitivity-row { display: contents; }
+.sensitivity-key { color: var(--muted); }
+.sensitivity-chart bdi { text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sensitivity-axis { position: relative; height: 15px; background: var(--canvas); border-radius: 3px; }
+.sensitivity-axis::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: var(--control-line); }
+.sensitivity-axis i { position: absolute; inset-block: 2px auto; height: 4px; background: var(--blue-ink); }
+.sensitivity-axis i:last-child { inset-block: auto 2px; background: var(--primary); }
+.report-claims p { margin: 0; max-width: 72ch; }
 @media (max-width: 700px) {
   .run-review { grid-row: 4; }
   .replay-controls label { max-width: none; }
@@ -54,6 +91,16 @@
   .report-sections { grid-template-columns: 1fr; }
   .review-table { font-size: 11px; }
   .profit-chart-row { grid-template-columns: 4rem minmax(0, 1fr) 6rem; }
+  .report-verdict { grid-template-columns: 1fr; }
+  .sensitivity-chart { gap: 7px 5px; font-size: 11px; }
+}
+@media (max-width: 540px) {
+  #run-report .panel-heading { align-items: flex-start; flex-direction: column; }
+  .improvements-table { table-layout: fixed; }
+  .improvements-table :is(th,td) { overflow-wrap: anywhere; }
+  .improvements-table thead th:last-child { width: 31%; }
+  .improvements-table button { width: 100%; justify-content: center; gap: 4px; padding: 6px; white-space: normal; line-height: 1.2; }
+  .improvements-table button svg { display: none; }
 }
 @media print {
   @page { size: A4; margin: 13mm; }
@@ -70,4 +117,5 @@
   #run-report .report-sections { grid-template-columns: 1fr 1fr; }
   #run-report .print-include:not([open]) > :not(summary) { display: block; }
   #run-report .print-include::details-content { content-visibility: visible; }
+  #run-report .report-actions { display: none; }
 }

@@ -472,6 +472,10 @@ class ReportJob(Contract):
     status: Literal["queued", "running", "failed"]
 
 
+class ReportReplayRequest(Contract):
+    change_key: Annotated[Text, Field(max_length=80)]
+
+
 class StressResult(Contract):
     runs: Literal[200]
     profit_chance_bps: BasisPoints

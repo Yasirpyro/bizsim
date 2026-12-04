@@ -10,7 +10,14 @@ from pydantic import Field
 from backend.engine import product, service
 from backend.engine.economics import assumption, inflated
 from backend.engine.errors import RuleViolation
-from backend.scenarios.config import PRODUCT, SERVICE, CardType, EventOption
+from backend.scenarios.config import (
+    PRODUCT,
+    SERVICE,
+    CardType,
+    EventOption,
+    ProductScenario,
+    ServiceScenario,
+)
 from backend.schemas.models import (
     Action,
     AllocateCapacity,
@@ -255,10 +262,12 @@ def advance_product(
     seed: int,
     actions: list[Action],
     demand: int,
+    scenario: ProductScenario = PRODUCT,
+    record_ids: bool = True,
 ) -> tuple[product.Snapshot, list[LedgerLine]]:
     delay = event.option.effect.receivable_delay * event.draft.strength
-    scenario = PRODUCT.model_copy(
-        update={"extra_payment_delay_days": PRODUCT.extra_payment_delay_days + delay}
+    scenario = scenario.model_copy(
+        update={"extra_payment_delay_days": scenario.extra_payment_delay_days + delay}
     )
     opening = replace(
         previous, receivables=_delay_balance(previous.receivables, event.draft.day, delay)
@@ -271,6 +280,7 @@ def advance_product(
         run_id=identifier,
         actions=actions,
         demand_bps=event.demand(demand),
+        record_ids=record_ids,
     )
     expense = _expense(blueprint, event)
     lines.append(_entry(lines, identifier, event, expense=expense, refund=0))
@@ -293,12 +303,14 @@ def advance_service(
     seed: int,
     actions: list[Action],
     demand: int,
+    scenario: ServiceScenario = SERVICE,
+    record_ids: bool = True,
 ) -> tuple[service.ServiceSnapshot, list[LedgerLine]]:
     effect = event.option.effect
     strength = event.draft.strength
     delay = effect.receivable_delay * strength
-    scenario = SERVICE.model_copy(
-        update={"extra_payment_delay_days": SERVICE.extra_payment_delay_days + delay}
+    scenario = scenario.model_copy(
+        update={"extra_payment_delay_days": scenario.extra_payment_delay_days + delay}
     )
     bookings = list(previous.bookings)
     refund = 0
@@ -345,6 +357,7 @@ def advance_service(
         run_id=identifier,
         actions=actions,
         demand_bps=event.demand(demand),
+        record_ids=record_ids,
     )
     expense = _expense(blueprint, event)
     lines.append(_entry(lines, identifier, event, expense=expense, refund=refund))

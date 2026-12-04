@@ -30,3 +30,11 @@ Each row uses seed 2026 and 200 stress trials from `backend/tests/test_archetype
 | No stock buffer | 18 | 0% | 36.5% | No revenue | Not reached | 0.730 s |
 
 The baseline uses PKR 100,000 capital and a PKR 50,000 fee. The score spread is 48 points. None of the six original runs paid back on day 1. These are simulated outcomes.
+
+## Report v2
+
+The verdict uses the score, profit chance, and ruin chance. A score below 30 or ruin chance above 40% gives `not_viable`. A score of at least 70 with profit chance of at least 70% and ruin chance at most 10% gives `viable`. The intermediate thresholds are 50 points or 50% profit chance for `viable_with_conditions`, followed by `risky`.
+
+The clothing mistake path uses seed 6 and a day-one price of PKR 1,512. With the scripted event deck, the verdict is `viable_with_conditions`. The top improvement raises the price by 15% and takes the score from 51 to 70 across paired stress trials.
+
+On Cloud Run revision `bizsim-backend-00009-yig`, the default clothing report took 783 ms cached and its share page took 702 ms. The Urdu design studio report took 753 ms cached and its share page took 789 ms. Both PDF downloads and report replays passed in clean browser sessions.

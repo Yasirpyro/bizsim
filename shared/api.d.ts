@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shared/reports/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shared Html */
+        get: operations["shared_html_shared_reports__share_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shared/reports/{share_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shared Pdf */
+        get: operations["shared_pdf_shared_reports__share_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ideas/analyze": {
         parameters: {
             query?: never;
@@ -235,7 +269,25 @@ export interface paths {
         /** Get Report */
         get: operations["get_report_runs__id__report_get"];
         put?: never;
-        post?: never;
+        /** Generate Report */
+        post: operations["generate_report_runs__id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/report/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay Report */
+        post: operations["replay_report_runs__id__report_replay_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -388,6 +440,23 @@ export interface components {
             /** Contractor Hours */
             contractor_hours: number;
         };
+        /** AlternativeResult */
+        AlternativeResult: {
+            /** Change Label */
+            change_label: string;
+            /** Params */
+            params: {
+                [key: string]: number | string | boolean;
+            };
+            /** Delta Net Profit */
+            delta_net_profit: number;
+            /** Delta Profit Chance Bps */
+            delta_profit_chance_bps: number;
+            /** Delta Min Cash */
+            delta_min_cash: number;
+            /** Delta Runway Days */
+            delta_runway_days: number;
+        };
         /** ApiError */
         ApiError: {
             /** Code */
@@ -463,6 +532,15 @@ export interface components {
             /** Label */
             label: string;
             preview: components["schemas"]["DecisionPreview"];
+        };
+        /** CashBin */
+        CashBin: {
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Count */
+            count: number;
         };
         /** CitedClaim */
         CitedClaim: {
@@ -608,6 +686,19 @@ export interface components {
             default_option_id: string;
             /** Deadline Day */
             deadline_day: number;
+        };
+        /** DecisionImpact */
+        DecisionImpact: {
+            /**
+             * Decision Id
+             * Format: uuid
+             */
+            decision_id: string;
+            /** Day */
+            day: number;
+            /** Choice Label */
+            choice_label: string;
+            alternative: components["schemas"]["AlternativeResult"];
         };
         /** DecisionOffer */
         DecisionOffer: {
@@ -1022,6 +1113,19 @@ export interface components {
             /** Assumptions Used */
             assumptions_used?: components["schemas"]["AssumptionItem"][];
         };
+        /** ReportJob */
+        ReportJob: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "failed";
+        };
         /** ReportProgress */
         ReportProgress: {
             /** Id */
@@ -1050,6 +1154,47 @@ export interface components {
             stage: "queued" | "stress" | "alternatives" | "pdf" | "complete" | "failed";
             /** Percent */
             percent: number;
+        };
+        /** ReportReplayRequest */
+        ReportReplayRequest: {
+            /** Change Key */
+            change_key: string;
+        };
+        /** ReportV2 */
+        ReportV2: {
+            run: components["schemas"]["RunState"];
+            /** Initial Capital Pkr */
+            initial_capital_pkr: number;
+            /** Margin Bps */
+            margin_bps: number | null;
+            /** Score Formula */
+            score_formula: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "viable" | "viable_with_conditions" | "risky" | "not_viable";
+            /** Score */
+            score: number;
+            /** Score Components */
+            score_components: components["schemas"]["ScoreComponent"][];
+            stress: components["schemas"]["StressResultV2"];
+            /** Top Improvements */
+            top_improvements: components["schemas"]["AlternativeResult"][];
+            /** Sensitivity */
+            sensitivity: components["schemas"]["SensitivityResult"][];
+            /** Best Decisions */
+            best_decisions: components["schemas"]["DecisionImpact"][];
+            /** Worst Decisions */
+            worst_decisions: components["schemas"]["DecisionImpact"][];
+            /** Assumptions Used */
+            assumptions_used: components["schemas"]["AssumptionItem"][];
+            /** Narrative */
+            narrative: components["schemas"]["Claim"][];
+            /** Hosted Url */
+            hosted_url?: string | null;
+            /** Pdf Url */
+            pdf_url?: string | null;
         };
         /** ReturnResponse */
         ReturnResponse: {
@@ -1127,6 +1272,30 @@ export interface components {
             position: components["schemas"]["ProductPosition"] | components["schemas"]["ServicePosition"];
             /** Viability Score */
             viability_score?: number | null;
+        };
+        /** ScoreComponent */
+        ScoreComponent: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Weight Bps */
+            weight_bps: number;
+            /** Value */
+            value: number;
+            /** Detail */
+            detail: string;
+        };
+        /** SensitivityResult */
+        SensitivityResult: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Delta Net Profit Low */
+            delta_net_profit_low: number;
+            /** Delta Net Profit High */
+            delta_net_profit_high: number;
         };
         /** ServiceBlueprint */
         ServiceBlueprint: {
@@ -1293,6 +1462,40 @@ export interface components {
              */
             label: "Simulated, not a prediction.";
         };
+        /** StressResultV2 */
+        StressResultV2: {
+            /**
+             * Runs
+             * @constant
+             */
+            runs: 200;
+            /** Profit Chance Bps */
+            profit_chance_bps: number;
+            /** Ruin Chance Bps */
+            ruin_chance_bps: number;
+            /** Cash P10 */
+            cash_p10: number;
+            /** Cash P50 */
+            cash_p50: number;
+            /** Cash P90 */
+            cash_p90: number;
+            /** Runway P10 */
+            runway_p10: number;
+            /** Runway P50 */
+            runway_p50: number;
+            /** Payback Day P50 */
+            payback_day_p50: number | null;
+            /** Histogram */
+            histogram: components["schemas"]["CashBin"][];
+            /** Varied Factors */
+            varied_factors: string[];
+            /**
+             * Label
+             * @default Simulated, not a prediction.
+             * @constant
+             */
+            label: "Simulated, not a prediction.";
+        };
         /** TermsUpdate */
         TermsUpdate: {
             /**
@@ -1409,158 +1612,6 @@ export interface components {
             /** Failure Reason */
             failure_reason?: ("timeout" | "429" | "schema" | "other") | null;
         };
-        /** AlternativeResult */
-        AlternativeResult: {
-            /** Change Label */
-            change_label: string;
-            /** Params */
-            params: {
-                [key: string]: number | string | boolean;
-            };
-            /** Delta Net Profit */
-            delta_net_profit: number;
-            /** Delta Profit Chance Bps */
-            delta_profit_chance_bps: number;
-            /** Delta Min Cash */
-            delta_min_cash: number;
-            /** Delta Runway Days */
-            delta_runway_days: number;
-        };
-        /** CashBin */
-        CashBin: {
-            /** Low */
-            low: number;
-            /** High */
-            high: number;
-            /** Count */
-            count: number;
-        };
-        /** DecisionImpact */
-        DecisionImpact: {
-            /**
-             * Decision Id
-             * Format: uuid
-             */
-            decision_id: string;
-            /** Day */
-            day: number;
-            /** Choice Label */
-            choice_label: string;
-            alternative: components["schemas"]["AlternativeResult"];
-        };
-        /** ReportJob */
-        ReportJob: {
-            /**
-             * Job Id
-             * Format: uuid
-             */
-            job_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "running" | "failed";
-        };
-        /** ReportV2 */
-        ReportV2: {
-            run: components["schemas"]["RunState"];
-            /** Initial Capital Pkr */
-            initial_capital_pkr: number;
-            /** Margin Bps */
-            margin_bps: number | null;
-            /** Score Formula */
-            score_formula: string;
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "viable" | "viable_with_conditions" | "risky" | "not_viable";
-            /** Score */
-            score: number;
-            /** Score Components */
-            score_components: components["schemas"]["ScoreComponent"][];
-            stress: components["schemas"]["StressResultV2"];
-            /** Top Improvements */
-            top_improvements: components["schemas"]["AlternativeResult"][];
-            /** Sensitivity */
-            sensitivity: components["schemas"]["SensitivityResult"][];
-            /** Best Decisions */
-            best_decisions: components["schemas"]["DecisionImpact"][];
-            /** Worst Decisions */
-            worst_decisions: components["schemas"]["DecisionImpact"][];
-            /** Assumptions Used */
-            assumptions_used: components["schemas"]["AssumptionItem"][];
-            /** Narrative */
-            narrative: components["schemas"]["Claim"][];
-            /**
-             * Hosted Url
-             * @default null
-             */
-            hosted_url: string | null;
-            /**
-             * Pdf Url
-             * @default null
-             */
-            pdf_url: string | null;
-        };
-        /** ScoreComponent */
-        ScoreComponent: {
-            /** Key */
-            key: string;
-            /** Label */
-            label: string;
-            /** Weight Bps */
-            weight_bps: number;
-            /** Value */
-            value: number;
-            /** Detail */
-            detail: string;
-        };
-        /** SensitivityResult */
-        SensitivityResult: {
-            /** Key */
-            key: string;
-            /** Label */
-            label: string;
-            /** Delta Net Profit Low */
-            delta_net_profit_low: number;
-            /** Delta Net Profit High */
-            delta_net_profit_high: number;
-        };
-        /** StressResultV2 */
-        StressResultV2: {
-            /**
-             * Runs
-             * @constant
-             */
-            runs: 200;
-            /** Profit Chance Bps */
-            profit_chance_bps: number;
-            /** Ruin Chance Bps */
-            ruin_chance_bps: number;
-            /** Cash P10 */
-            cash_p10: number;
-            /** Cash P50 */
-            cash_p50: number;
-            /** Cash P90 */
-            cash_p90: number;
-            /** Runway P10 */
-            runway_p10: number;
-            /** Runway P50 */
-            runway_p50: number;
-            /** Payback Day P50 */
-            payback_day_p50: number | null;
-            /** Histogram */
-            histogram: components["schemas"]["CashBin"][];
-            /** Varied Factors */
-            varied_factors: string[];
-            /**
-             * Label
-             * @default Simulated, not a prediction.
-             * @constant
-             */
-            label: "Simulated, not a prediction.";
-        };
     };
     responses: never;
     parameters: never;
@@ -1589,6 +1640,84 @@ export interface operations {
                 content: {
                     "application/json": (components["schemas"]["AgentCallStarted"] | components["schemas"]["ToolCalled"] | components["schemas"]["AgentMessage"] | components["schemas"]["ValidationResult"] | components["schemas"]["EngineApplied"] | components["schemas"]["DayAdvanced"] | components["schemas"]["DecisionRequired"] | components["schemas"]["DecisionApplied"] | components["schemas"]["ReportProgress"] | components["schemas"]["FallbackUsed"] | components["schemas"]["StreamError"])[];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_html_shared_reports__share_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_pdf_shared_reports__share_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2147,6 +2276,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    generate_report_runs__id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportV2"] | components["schemas"]["ReportJob"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    replay_report_runs__id__report_replay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReplayRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayResult"];
                 };
             };
             /** @description Validation Error */

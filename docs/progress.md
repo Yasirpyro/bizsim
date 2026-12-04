@@ -138,3 +138,13 @@ METRICS: At PKR 100,000 capital, healthcare automation earned PKR 60,000 with PK
 BLOCKERS: None for the backend checks.
 NEXT: Carry the applied assumptions and default labels into Report v2.
 ```
+
+```text
+TASK: T7
+DONE: Add a deterministic verdict, ranked replays, sensitivity, verified narrative, background generation, and Firebase share and PDF links.
+FILES: backend/app/report_*.py, backend/agents/report_narrative.py, frontend/app/report-v2.tsx, frontend/app/run-review.tsx, scripts/report_probe.py
+TESTS: Pass. Hosted product and service reports opened in clean English desktop and Urdu mobile browser sessions. PDF, clipboard sharing, histogram, and replay passed.
+METRICS: Cached reports 783 ms and 753 ms. Shared HTML 702 ms and 789 ms. The local clothing mistake replay improved the score by 19 points from 51 to 70.
+BLOCKERS: None for the Report v2 acceptance checks.
+NEXT: Finalize and verify the release demo paths and recorded fallback.
+```

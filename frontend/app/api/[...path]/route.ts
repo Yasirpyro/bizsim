@@ -2,12 +2,14 @@ import type { NextRequest } from "next/server";
 
 const supported = new Set(["ideas", "blueprints", "runs"]);
 const maxRequestBytes = 64_000;
+const sharedReportPath = /^shared\/reports\/[A-Za-z0-9_-]{32}(?:\/pdf)?$/;
 
 type Context = { params: Promise<{ path: string[] }> };
 
 async function forward(request: NextRequest, { params }: Context) {
   const { path } = await params;
-  if (!supported.has(path[0]) || path.includes("..") || path.includes(".")) {
+  const sharedReport = request.method === "GET" && sharedReportPath.test(path.join("/"));
+  if ((!supported.has(path[0]) && !sharedReport) || path.includes("..") || path.includes(".")) {
     return Response.json({ message: "API route not found." }, { status: 404 });
   }
   const origin = process.env.BIZSIM_API_ORIGIN ?? (process.env.VERCEL ? "" : "http://127.0.0.1:8000");
@@ -35,6 +37,12 @@ async function forward(request: NextRequest, { params }: Context) {
     const responseHeaders = new Headers({ "cache-control": "no-store, no-transform" });
     const type = result.headers.get("content-type");
     if (type) responseHeaders.set("content-type", type);
+    if (sharedReport) {
+      for (const name of ["content-disposition", "content-security-policy", "referrer-policy", "x-content-type-options"]) {
+        const value = result.headers.get(name);
+        if (value) responseHeaders.set(name, value);
+      }
+    }
     if (type?.includes("text/event-stream")) responseHeaders.set("x-accel-buffering", "no");
     return new Response(result.body, { status: result.status, headers: responseHeaders });
   } catch {
